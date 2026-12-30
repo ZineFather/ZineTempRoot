@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Terminal prompt mark: a bracket and a prompt chevron. -->
+    <path
+        android:fillColor="#B8F26B"
+        android:pathData="M31,32 L43,32 L43,37 L36,37 L36,71 L43,71 L43,76 L31,76 Z" />
+    <path
+        android:fillColor="#B8F26B"
+        android:pathData="M77,32 L65,32 L65,37 L72,37 L72,71 L65,71 L65,76 L77,76 Z" />
+    <path
+        android:fillColor="#EDF5EF"
+        android:pathData="M48,38 L54,38 L63,53 L54,68 L48,68 L57,53 Z" />
+    <path
+        android:fillColor="#62D8C4"
+        android:pathData="M52,66 L66,66 L66,71 L52,71 Z" />
+</vector>
