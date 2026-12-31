@@ -1,13 +1,13 @@
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.7/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
-> Task :core:diagnostics:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :core:compatibility:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:diagnostics:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :core:session:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :core:compatibility:processResources NO-SOURCE
 > Task :core:session:processResources NO-SOURCE
-> Task :core:designsystem:preBuild UP-TO-DATE
 > Task :core:diagnostics:processResources NO-SOURCE
+> Task :core:designsystem:preBuild UP-TO-DATE
+> Task :core:compatibility:processResources NO-SOURCE
 > Task :core:designsystem:preDebugBuild UP-TO-DATE
 > Task :core:device:preBuild UP-TO-DATE
 > Task :core:device:preDebugBuild UP-TO-DATE
@@ -15,14 +15,14 @@ Daemon will be stopped at the end of the build
 > Task :core:designsystem:writeDebugAarMetadata
 > Task :core:device:generateDebugResValues UP-TO-DATE
 > Task :core:device:generateDebugResources UP-TO-DATE
+> Task :core:designsystem:generateDebugResValues FROM-CACHE
 > Task :core:device:packageDebugResources UP-TO-DATE
 > Task :core:model:compileKotlin UP-TO-DATE
 > Task :core:model:compileJava NO-SOURCE
-> Task :core:designsystem:generateDebugResValues FROM-CACHE
 > Task :core:model:processResources NO-SOURCE
 > Task :core:model:classes UP-TO-DATE
-> Task :core:device:extractDeepLinksDebug
 > Task :core:model:jar UP-TO-DATE
+> Task :core:device:extractDeepLinksDebug
 > Task :core:designsystem:generateDebugResources
 > Task :core:compatibility:compileKotlin UP-TO-DATE
 > Task :core:compatibility:compileJava NO-SOURCE
@@ -41,13 +41,18 @@ Daemon will be stopped at the end of the build
 > Task :core:designsystem:extractDeepLinksDebug FROM-CACHE
 > Task :core:designsystem:processDebugManifest
 > Task :core:device:compileDebugLibraryResources
+> Task :core:designsystem:compileDebugLibraryResources
 > Task :core:designsystem:parseDebugLocalResources
-> Task :core:designsystem:generateDebugRFile
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
 > Task :core:device:parseDebugLocalResources UP-TO-DATE
 > Task :core:device:generateDebugRFile UP-TO-DATE
 > Task :core:designsystem:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :core:designsystem:compileDebugLibraryResources
+> Task :core:designsystem:javaPreCompileDebug FROM-CACHE
 > Task :core:device:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:designsystem:generateDebugRFile
 > Task :core:device:compileDebugKotlin UP-TO-DATE
 > Task :core:device:javaPreCompileDebug UP-TO-DATE
 > Task :core:device:compileDebugJavaWithJavac NO-SOURCE
@@ -58,60 +63,52 @@ Daemon will be stopped at the end of the build
 > Task :core:device:generateDebugAssets UP-TO-DATE
 > Task :core:device:packageDebugAssets
 > Task :core:device:processDebugJavaRes UP-TO-DATE
-> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :app:generateDebugBuildConfig
-> Task :app:checkDebugAarMetadata
 > Task :app:generateDebugResValues FROM-CACHE
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
-> Task :app:parseDebugLocalResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug FROM-CACHE
-> Task :app:mergeDebugResources
+> Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:javaPreCompileDebug FROM-CACHE
 > Task :app:mergeDebugShaders
-> Task :app:processDebugManifestForPackage
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
-> Task :core:designsystem:javaPreCompileDebug FROM-CACHE
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugResources
+> Task :app:processDebugResources
 > Task :core:designsystem:mergeDebugShaders
 > Task :core:designsystem:compileDebugShaders NO-SOURCE
 > Task :core:designsystem:generateDebugAssets UP-TO-DATE
 > Task :core:designsystem:packageDebugAssets
 > Task :app:mergeDebugAssets
-> Task :app:preparePaparazziDebugResources
-> Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:generateDebugUnitTestConfig
+> Task :app:preparePaparazziDebugResources
 > Task :core:designsystem:compileDebugKotlin
 > Task :core:designsystem:compileDebugJavaWithJavac NO-SOURCE
-> Task :core:designsystem:bundleLibRuntimeToJarDebug
 > Task :core:designsystem:bundleLibCompileToJarDebug
+> Task :core:designsystem:bundleLibRuntimeToJarDebug
 > Task :core:designsystem:processDebugJavaRes
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:transformDebugUnitTestClassesWithAsm
 
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ZineTempRoot/ZineTempRoot/app/src/main/kotlin/com/zinefather/temproot/session/ShizukuRootProvider.kt:93:21 Cannot access 'static fun newProcess(p0: (Array<String!>..Array<out String!>), p1: (Array<String!>?..Array<out String!>?), p2: String?): ShizukuRemoteProcess!': it is private in 'rikka/shizuku/Shizuku'.
-e: file:///home/runner/work/ZineTempRoot/ZineTempRoot/app/src/main/kotlin/com/zinefather/temproot/session/ShizukuRootProvider.kt:135:35 Cannot access 'static fun newProcess(p0: (Array<String!>..Array<out String!>), p1: (Array<String!>?..Array<out String!>?), p2: String?): ShizukuRemoteProcess!': it is private in 'rikka/shizuku/Shizuku'.
+> Task :app:testDebugUnitTest
+See the Paparazzi report at: file:///home/runner/work/ZineTempRoot/ZineTempRoot/app/build/reports/paparazzi/debug/index.html
 
-FAILURE: Build failed with an exception.
+> Task :app:recordPaparazziDebug
 
-* What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-   > Compilation error. See log for more details
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
-
-BUILD FAILED in 29s
-62 actionable tasks: 37 executed, 7 from cache, 18 up-to-date
+BUILD SUCCESSFUL in 1m 23s
+70 actionable tasks: 45 executed, 7 from cache, 18 up-to-date
