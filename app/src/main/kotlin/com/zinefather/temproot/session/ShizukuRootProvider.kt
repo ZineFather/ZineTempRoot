@@ -7,6 +7,7 @@ import com.zinefather.temproot.core.session.RootProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuRemoteProcess
 
 class ShizukuRootProvider(
     private val configStore: SharedPrefsPayloadConfigStore,
@@ -90,7 +91,8 @@ class ShizukuRootProvider(
         }
 
         val process = try {
-            Shizuku.newProcess(arrayOf("sh", "-c", "chmod +x ${config.payloadPath} && ${config.payloadPath}"), null, null)
+            newProcess(arrayOf("sh", "-c", "chmod +x ${config.payloadPath} && ${config.payloadPath}"), null, null)
+                ?: return@withContext ProviderResult.Failure("EXEC_FAILED", "Could not start payload: newProcess unavailable.")
         } catch (t: Throwable) {
             return@withContext ProviderResult.Failure("EXEC_FAILED", "Could not start payload: ${t.message?.take(120)}")
         }
@@ -122,6 +124,21 @@ class ShizukuRootProvider(
 
     override suspend fun endRoot() = Unit
 
+    private fun newProcess(cmd: Array<String>, env: Array<String>?, dir: String?): ShizukuRemoteProcess? {
+        return try {
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java,
+            )
+            method.isAccessible = true
+            method.invoke(null, cmd, env, dir) as? ShizukuRemoteProcess
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun isSafePath(path: String): Boolean {
         if (path.isBlank()) return false
         if (path.contains("..") || path.contains(";") || path.contains("|") ||
@@ -132,7 +149,7 @@ class ShizukuRootProvider(
 
     private suspend fun runShell(cmd: String): String? = withContext(Dispatchers.IO) {
         try {
-            val process = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
+            val process = newProcess(arrayOf("sh", "-c", cmd), null, null) ?: return@withContext null
             val out = process.inputStream.bufferedReader().readText()
             process.waitFor()
             if (process.exitValue() != 0) null else out
