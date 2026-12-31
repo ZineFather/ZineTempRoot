@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag for the APKs"
+        description: "Release tag for the debug APK"
         required: false
-        default: "v0.1.0-debug"
+        default: "v0.2.0-debug"
       record_snapshots:
         description: "Regenerate screenshot baselines, commit them and verify"
         required: false
@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test, verify screenshots, build APKs, publish release
+    name: Test, verify screenshots, build APK, publish release
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -102,17 +102,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/ZineTempRoot-0.1.0.apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist/ZineTempRoot-0.1.0-debug.apk
-          (cd dist && sha256sum ZineTempRoot-0.1.0.apk > ZineTempRoot-0.1.0.apk.sha256)
-          (cd dist && sha256sum ZineTempRoot-0.1.0-debug.apk > ZineTempRoot-0.1.0-debug.apk.sha256)
-          ASSETS="dist/ZineTempRoot-0.1.0.apk dist/ZineTempRoot-0.1.0.apk.sha256 dist/ZineTempRoot-0.1.0-debug.apk dist/ZineTempRoot-0.1.0-debug.apk.sha256"
+          cp app/build/outputs/apk/release/app-release.apk dist/ZineTempRoot-0.2.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ZineTempRoot-0.2.0-debug.apk
+          (cd dist && sha256sum ZineTempRoot-0.2.0.apk > ZineTempRoot-0.2.0.apk.sha256)
+          (cd dist && sha256sum ZineTempRoot-0.2.0-debug.apk > ZineTempRoot-0.2.0-debug.apk.sha256)
+          ASSETS="dist/ZineTempRoot-0.2.0.apk dist/ZineTempRoot-0.2.0.apk.sha256 dist/ZineTempRoot-0.2.0-debug.apk dist/ZineTempRoot-0.2.0-debug.apk.sha256"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" $ASSETS --clobber
           else
             gh release create "$RELEASE_TAG" $ASSETS \
               --target "$COMMIT_SHA" \
-              --title "ZineTempRoot 0.1.0 test builds" \
+              --title "ZineTempRoot 0.2.0 test builds" \
               --prerelease \
-              --notes "Build from ${COMMIT_SHA}. Built by GitHub Actions: ${RUN_URL}. Install ZineTempRoot-0.1.0.apk (optimized release build). The -debug.apk is a slower debug build. Uninstall older builds first because the signing key changed. Diagnostic-only: no exploit or root backend is bundled. Root is not established."
+              --notes "Build from ${COMMIT_SHA}. Built by GitHub Actions: ${RUN_URL}. Install ZineTempRoot-0.2.0.apk (optimized release build). The -debug.apk is a slower debug build. Uninstall older builds first because the signing key changed. Root is not established without a reviewed payload and Shizuku."
           fi

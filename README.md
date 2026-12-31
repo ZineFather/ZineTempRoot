@@ -5,7 +5,7 @@
 [![Android CI](https://github.com/ZineFather/ZineTempRoot/actions/workflows/android.yml/badge.svg)](https://github.com/ZineFather/ZineTempRoot/actions/workflows/android.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-B8F26B.svg)](LICENSE)
 ![Android 14](https://img.shields.io/badge/Android-14-62D8C4.svg)
-![Milestone 1](https://img.shields.io/badge/milestone-1%20%C2%B7%20no%20backend-FFB866.svg)
+![Milestone 2](https://img.shields.io/badge/milestone-2%20%C2%B7%20Shizuku%20backend-FFB866.svg)
 
 > **Milestone 1 does not root a phone.** No exploit code, native library, kernel module or root backend is bundled. The app verifies the firmware, reports the status of external GhostLock research, runs safe diagnostics and provides gated session interfaces for a future, separately reviewed backend.
 
@@ -32,16 +32,25 @@ All screenshots are rendered from the real Compose UI with Paparazzi, using a fi
 
 <img src="docs/screenshots/07-logs.png" width="270" alt="Session log view">
 
+XX regional variant screens (identity MATCHED, regional variant SUPPORTED VARIANT, target MATCHED, root NOT VERIFIED):
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/09-dashboard-xx.png" width="270" alt="XX variant overview"><br><sub>Overview · XX variant</sub></td>
+    <td align="center"><img src="docs/screenshots/08-compatibility-xx.png" width="270" alt="XX variant compatibility"><br><sub>Checks · XX variant</sub></td>
+  </tr>
+</table>
+
 ---
 
 ## What this milestone includes
 
 - **Device dashboard.** Model, codename, product, Android, One UI, build, kernel, security patch, CSC, platform, bootloader lock property and verified boot property.
-- **Firmware-exact compatibility engine.** Twelve mandatory checks. A matching model name is not enough.
+- **Firmware-exact compatibility engine.** Twelve checks split into device identity (7), kernel and security (2) and regional variant (3). The multi-region product `a52sxqxx` of the same build and kernel is accepted as a `SUPPORTED VARIANT` match; an unknown regional product difference is shown as `DIFFERENT` and gives `POTENTIAL MATCH`, never `EXACT MATCH`. Kernel compatibility stays `UNVERIFIED`, backend `UNAVAILABLE` and root `NOT VERIFIED` until a reviewed backend is attached and tested.
 - **GhostLock research status.** Separates the external maintainer claim from independent proof, and states what the project found and did not find.
 - **Root session controls.** Explicit confirmation dialogs, a controller-level confirmation gate, a diagnostic-only mode, backend availability state and end-session flow.
 - **Independent root verification.** Reads `/proc/self/status` and `/proc/self/attr/current`. A backend success message is never accepted as proof.
-- **Reboot expiry.** Stores the kernel boot ID with a session and marks an open session expired when the boot ID changes or cannot be read.
+- **Reboot expiry.** Stores the kernel boot ID with a session and marks an open session expired when the boot ID changes or cannot be read. While the app is open, a 5-second monitor re-checks the boot ID and re-verifies an active session, and marks it failed when verification is lost.
 - **Safe diagnostics and logs.** Filterable local session log, bounded to 250 entries, plus a shareable text report with no serial number, IMEI, accounts, location, installed-app list or usage data.
 - **Modern dark Compose UI.** Material 3, Space Grotesk and JetBrains Mono, responsive phone and tablet layouts.
 - **No dangerous Android permissions.** No `INTERNET`, no storage, no package visibility, no root request. The merged APK contains only the internal AndroidX signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; it grants no data access.
@@ -49,8 +58,8 @@ All screenshots are rendered from the real Compose UI with Paparazzi, using a fi
 
 ## What this milestone does not include
 
-- No exploit payload, exploit native library, kernel module, `su` binary or custom KernelSU module. The APK contains only the standard AndroidX `libandroidx.graphics.path.so` helper.
-- No root backend. The only wired implementation is `UnavailableRootProvider`.
+- No exploit payload, exploit native library, kernel module, `su` binary or custom KernelSU module is bundled. The APK contains only the standard AndroidX `libandroidx.graphics.path.so` helper. A reviewed payload must be supplied by the user.
+- Root backend: a Shizuku-backed payload runner is wired (`ShizukuRootProvider`). It runs only a user-supplied, hash-verified payload via Shizuku, then re-verifies the app process independently. No payload is bundled. Without Shizuku and a reviewed payload, it reports unavailable.
 - No bootloader unlock, flashing, custom recovery, `vbmeta` patch or persistent system change.
 - No Magisk, KernelSU, APatch or KnoxPatch integration.
 - No recovery of Samsung Wallet, Pass or Knox attestation.
@@ -75,7 +84,15 @@ All screenshots are rendered from the real Compose UI with Paparazzi, using a fi
 | Full fingerprint | `samsung/a52sxqeea/a52sxq:14/UP1A.231005.007/A528BXXSBGYI3:user/release-keys` |
 | Region | EEA product `a52sxqeea`; CSC sales code must be present |
 
-The compatibility report has 12 checks: manufacturer, brand, model, codename, product, full fingerprint, Android release, One UI version, build number, kernel release, security patch and CSC sales code. One failed check makes the device incompatible.
+The compatibility report has 12 checks in three groups: device identity (manufacturer, brand, model, codename, Android, One UI, build), kernel and security (kernel release, security patch) and regional variant (product, full fingerprint, CSC sales code).
+
+- **Device identity: MATCHED** needs all identity checks to pass. It means the phone is the right model, build and kernel family.
+- **Regional variant: SAME** with a valid CSC gives **Research target: MATCHED** on the EEA product.
+- **Regional variant: SUPPORTED VARIANT** means the product and full fingerprint are an accepted regional build of the same firmware and kernel, for example `a52sxqxx` with CSC `XSG`. It gives **Research target: MATCHED**, 12/12 checks. No root run exists for this variant yet.
+- **Regional variant: DIFFERENT** means the identity matches but the product or fingerprint segment is not a recognized variant of this target. It gives **Research target: POTENTIAL MATCH**, not an exact match.
+- None of these results verifies the kernel for a payload.
+- **Kernel compatibility: UNVERIFIED** is shown even when the kernel string matches. A string match is not proof that an exploit works. It becomes `NOT MATCHED` only when the kernel check fails.
+- **Backend: UNAVAILABLE** and **Root availability: NOT VERIFIED** are fixed for this build because no backend is bundled.
 
 The CSC sales code must be a 3-character Samsung code. This build does not hardcode a sales-code list because the public research target does not publish one. The complete fingerprint binds the EEA product segment, and the target entry has an optional `acceptedCscSalesCodes` field for a future verified list. See [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md).
 
@@ -92,6 +109,8 @@ The CSC sales code must be a 3-character Samsung code. This build does not hardc
 
 Full report and references: [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md).
 
+Current temporary-root blockers and the evidence behind them: [docs/TEMPORARY_ROOT_BLOCKER.md](docs/TEMPORARY_ROOT_BLOCKER.md). Research checks and evidence gaps: [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md).
+
 ---
 
 ## Security model
@@ -99,7 +118,7 @@ Full report and references: [docs/DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBI
 | Rule | How ZineTempRoot enforces it |
 | --- | --- |
 | No unverified exploit | No exploit code or backend is bundled. The UI has no loader. |
-| Exact target only | All 12 firmware checks must pass. Empty or unknown values fail. |
+| Exact target only | All 12 checks must pass for a match. Only the accepted regional variant fingerprints count as a supported variant; an unknown regional product difference is shown as `DIFFERENT` and gives a potential match only. Empty or unknown values fail. |
 | Full fingerprint and CSC | Exact fingerprint compare, plus a required 3-character CSC sales code. |
 | No silent privileged action | The request button is disabled with no backend. The controller rejects missing confirmation even if a caller bypasses the UI. |
 | Diagnostic-only mode | On by default. It blocks root requests in software. Turning it off needs a confirmation dialog. |
