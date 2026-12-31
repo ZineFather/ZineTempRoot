@@ -199,7 +199,7 @@ object GhostLockPrerequisiteAudit {
     )
 
     private fun kernelsuManager(): Prerequisite = Prerequisite(
-        id = ID_KERNELSU_MODULE,
+        id = ID_KERNELSU_MANAGER,
         title = "KernelSU manager app",
         state = PrerequisiteState.UNKNOWN,
         detail = "The root chain hands CAP_SU to an already-installed KernelSU manager. The app cannot confirm " +
