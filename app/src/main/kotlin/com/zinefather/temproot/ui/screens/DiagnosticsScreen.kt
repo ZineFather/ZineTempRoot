@@ -358,12 +358,23 @@ private fun LogCard(logs: List<LogEntry>) {
         return
     }
 
+    // Compose only the newest rows. The full list stays in the log and in the shared report.
+    val hidden = logs.size - MAX_VISIBLE_LOG_ROWS
+    val visible = if (hidden > 0) logs.take(MAX_VISIBLE_LOG_ROWS) else logs
     ZineCard(
         containerColor = ZineColors.Terminal,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            logs.forEachIndexed { index, entry ->
+            if (hidden > 0) {
+                Text(
+                    text = "Showing the newest ${MAX_VISIBLE_LOG_ROWS} of ${logs.size} entries. The shared report includes all entries.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ZineColors.TextFaint,
+                )
+                ZineDivider()
+            }
+            visible.forEachIndexed { index, entry ->
                 if (index > 0) {
                     ZineDivider()
                 }
@@ -372,6 +383,8 @@ private fun LogCard(logs: List<LogEntry>) {
         }
     }
 }
+
+private const val MAX_VISIBLE_LOG_ROWS = 40
 
 @Composable
 private fun LogRow(entry: LogEntry) {
