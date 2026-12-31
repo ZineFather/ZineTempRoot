@@ -154,6 +154,11 @@ class SessionController(
         }
     }
 
+    suspend fun refreshBackend() = mutex.withLock {
+        val availability = currentAvailability()
+        _state.value = _state.value.copy(availability = availability)
+    }
+
     suspend fun checkRootAvailability(): RootVerification = mutex.withLock {
         _state.value = _state.value.copy(busy = true)
         val verification = safeVerify()
