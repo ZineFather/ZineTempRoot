@@ -1,5 +1,6 @@
 package com.zinefather.temproot.ui
 
+import com.zinefather.temproot.backend.Prerequisite
 import com.zinefather.temproot.core.model.RootVerification
 
 enum class TempRootStep {
@@ -20,4 +21,5 @@ data class TempRootResult(
     val message: String = "",
     val detail: String? = null,
     val verification: RootVerification? = null,
+    val prerequisites: List<Prerequisite> = emptyList(),
 )
