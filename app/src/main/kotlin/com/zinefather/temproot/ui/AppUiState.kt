@@ -6,6 +6,7 @@ import com.zinefather.temproot.core.model.GhostLockResearch
 import com.zinefather.temproot.core.model.LogEntry
 import com.zinefather.temproot.core.model.ResearchStatus
 import com.zinefather.temproot.core.session.SessionSnapshot
+import com.zinefather.temproot.ui.TempRootResult
 
 data class AppUiState(
     val loading: Boolean = true,
@@ -17,6 +18,5 @@ data class AppUiState(
     val session: SessionSnapshot = SessionSnapshot(),
     val logs: List<LogEntry> = emptyList(),
     val appVersion: String = "",
-    val payloadPath: String = "",
-    val expectedHash: String = "",
+    val tempRoot: TempRootResult = TempRootResult(),
 )
