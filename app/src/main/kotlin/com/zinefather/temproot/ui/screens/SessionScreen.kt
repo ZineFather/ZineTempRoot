@@ -16,13 +16,19 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -63,6 +69,8 @@ fun SessionScreen(
     onAskEndSession: () -> Unit,
     onAskDisableDiagnostic: () -> Unit,
     onEnableDiagnostic: () -> Unit,
+    onRefreshBackend: () -> Unit,
+    onSavePayloadConfig: (String, String) -> Unit,
 ) {
     ScreenList(initialFirstVisibleItemIndex = initialListIndex.coerceAtLeast(0)) {
         // Index 0
@@ -92,6 +100,14 @@ fun SessionScreen(
             )
         }
         // Index 4
+        item(key = "backend") {
+            BackendSetupCard(
+                state = state,
+                onRefreshBackend = onRefreshBackend,
+                onSavePayloadConfig = onSavePayloadConfig,
+            )
+        }
+        // Index 5
         item(key = "rules") { SessionRulesCard() }
         // Index 5
         item(key = "reboot") { RebootBoundaryCard(state) }
@@ -375,6 +391,71 @@ private fun SessionControlsCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun BackendSetupCard(
+    state: AppUiState,
+    onRefreshBackend: () -> Unit,
+    onSavePayloadConfig: (String, String) -> Unit,
+) {
+    val availability = state.session.availability
+    var path by remember(state.payloadPath) { mutableStateOf(state.payloadPath) }
+    var hash by remember(state.expectedHash) { mutableStateOf(state.expectedHash) }
+
+    ZineCard {
+        Eyebrow("BACKEND SETUP (SHIZUKU)")
+        VSpace(5.dp)
+        Text(
+            text = "Optional shell backend",
+            style = MaterialTheme.typography.titleLarge,
+            color = ZineColors.Text,
+        )
+        VSpace(4.dp)
+        Text(
+            text = availability.reason,
+            style = MaterialTheme.typography.bodySmall,
+            color = ZineColors.TextMuted,
+        )
+        VSpace(10.dp)
+        ZineSecondaryButton(
+            text = "Refresh backend status",
+            onClick = onRefreshBackend,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.session.busy,
+        )
+        VSpace(10.dp)
+        OutlinedTextField(
+            value = path,
+            onValueChange = { path = it },
+            label = { Text("Payload path") },
+            placeholder = { Text("/data/local/tmp/zinetemproot-payload") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        VSpace(8.dp)
+        OutlinedTextField(
+            value = hash,
+            onValueChange = { hash = it },
+            label = { Text("Expected SHA-256") },
+            placeholder = { Text("64 hex characters") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        VSpace(8.dp)
+        ZinePrimaryButton(
+            text = "Save payload config",
+            onClick = { onSavePayloadConfig(path, hash) },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.session.busy,
+        )
+        VSpace(6.dp)
+        Text(
+            text = "Place the reviewed payload on the phone at the path above (via adb), then enter its SHA-256. The app verifies the hash before running it. A full reboot ends any session.",
+            style = MaterialTheme.typography.bodySmall,
+            color = ZineColors.TextFaint,
+        )
     }
 }
 

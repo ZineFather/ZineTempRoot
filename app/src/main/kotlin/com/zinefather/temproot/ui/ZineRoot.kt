@@ -82,6 +82,8 @@ fun ZineRoot(viewModel: AppViewModel) {
         onRequestRoot = viewModel::requestRoot,
         onEndSession = viewModel::endSession,
         onSetDiagnosticOnly = viewModel::setDiagnosticOnly,
+        onRefreshBackend = viewModel::refreshBackend,
+        onSavePayloadConfig = viewModel::savePayloadConfig,
         onClearLogs = viewModel::clearLogs,
         onShareReport = viewModel::shareReport,
         onCopyReport = viewModel::copyReport,
@@ -117,6 +119,8 @@ fun ZineTempRootApp(
     onRequestRoot: (Boolean) -> Unit = {},
     onEndSession: (Boolean) -> Unit = {},
     onSetDiagnosticOnly: (Boolean, Boolean) -> Unit = { _, _ -> },
+    onRefreshBackend: () -> Unit = {},
+    onSavePayloadConfig: (String, String) -> Unit = { _, _ -> },
     onClearLogs: (Boolean) -> Unit = {},
     onShareReport: () -> Unit = {},
     onCopyReport: () -> Unit = {},
@@ -206,6 +210,8 @@ fun ZineTempRootApp(
                     onAskEndSession = { pendingDialog = ConfirmAction.END_SESSION },
                     onAskDisableDiagnostic = { pendingDialog = ConfirmAction.DISABLE_DIAGNOSTIC },
                     onEnableDiagnostic = { onSetDiagnosticOnly(true, true) },
+                    onRefreshBackend = onRefreshBackend,
+                    onSavePayloadConfig = onSavePayloadConfig,
                 )
 
                 AppTab.DIAGNOSTICS -> DiagnosticsScreen(

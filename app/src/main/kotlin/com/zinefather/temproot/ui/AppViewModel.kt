@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.zinefather.temproot.AppContainer
+import com.zinefather.temproot.session.PayloadConfig
+import com.zinefather.temproot.session.SharedPrefsPayloadConfigStore
 import com.zinefather.temproot.BuildConfig
 import com.zinefather.temproot.core.model.GhostLockResearch
 import com.zinefather.temproot.core.model.LogCategory
@@ -35,6 +37,7 @@ class AppViewModel(
         val scanError: String?,
     )
 
+    private val payloadConfig = MutableStateFlow(container.payloadConfigStore.load())
     private val loading = MutableStateFlow(true)
     private val device = MutableStateFlow<com.zinefather.temproot.core.model.DeviceSnapshot?>(null)
     private val report = MutableStateFlow<com.zinefather.temproot.core.model.CompatibilityReport?>(null)
@@ -52,7 +55,8 @@ class AppViewModel(
         deviceUi,
         container.sessionLog.entries,
         container.sessionController.state,
-    ) { deviceState, logs, session ->
+        payloadConfig,
+    ) { deviceState, logs, session, config ->
         AppUiState(
             loading = deviceState.loading,
             device = deviceState.device,
@@ -63,6 +67,8 @@ class AppViewModel(
             session = session,
             logs = logs,
             appVersion = BuildConfig.VERSION_NAME,
+            payloadPath = config.payloadPath,
+            expectedHash = config.expectedHash,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
 
@@ -118,6 +124,32 @@ class AppViewModel(
                 scanning.value = false
                 loading.value = false
             }
+        }
+    }
+
+    fun refreshBackend() {
+        viewModelScope.launch {
+            container.sessionController.refreshBackend()
+            container.sessionLog.append(
+                LogLevel.INFO,
+                LogCategory.SESSION,
+                "Backend status refreshed: ${container.sessionController.state.value.availability.displayName} — ${container.sessionController.state.value.availability.reason}",
+            )
+        }
+    }
+
+    fun savePayloadConfig(path: String, hash: String) {
+        viewModelScope.launch {
+            val config = PayloadConfig(payloadPath = path.trim(), expectedHash = hash.trim())
+            container.payloadConfigStore.save(config)
+            payloadConfig.value = config
+            container.sessionController.refreshBackend()
+            container.sessionLog.append(
+                LogLevel.INFO,
+                LogCategory.SESSION,
+                "Payload configuration saved. Path: ${config.payloadPath.ifBlank { "(empty)" }}.",
+            )
+            eventChannel.send(AppEvent.Message("Payload configuration saved."))
         }
     }
 
