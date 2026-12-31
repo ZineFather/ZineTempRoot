@@ -166,11 +166,13 @@ private fun VerdictCard(report: CompatibilityReport, appVersion: String) {
     val identityColor = if (report.identityVerdict == IdentityVerdict.MATCHED) ZineColors.Primary else ZineColors.Danger
     val regionalLabel = when (report.regionalVariant) {
         RegionalVariantState.SAME -> "SAME AS TARGET"
+        RegionalVariantState.SUPPORTED_VARIANT -> "SUPPORTED VARIANT"
         RegionalVariantState.DIFFERENT -> "DIFFERENT"
         RegionalVariantState.UNKNOWN -> "UNKNOWN"
     }
     val regionalColor = when (report.regionalVariant) {
         RegionalVariantState.SAME -> ZineColors.Primary
+        RegionalVariantState.SUPPORTED_VARIANT -> ZineColors.Primary
         RegionalVariantState.DIFFERENT -> ZineColors.Warning
         RegionalVariantState.UNKNOWN -> ZineColors.TextMuted
     }
