@@ -42,6 +42,7 @@ import com.zinefather.temproot.core.designsystem.ZinePrimaryButton
 import com.zinefather.temproot.core.designsystem.ZineSecondaryButton
 import com.zinefather.temproot.core.model.CompatibilityReport
 import com.zinefather.temproot.core.model.DeviceSnapshot
+import com.zinefather.temproot.core.model.ResearchTargetVerdict
 import com.zinefather.temproot.ui.AppUiState
 import com.zinefather.temproot.ui.SessionHeadline
 import com.zinefather.temproot.ui.components.MiniStat
@@ -65,7 +66,7 @@ fun DashboardScreen(
         item(key = "header") {
             ScreenHeader(
                 title = "Device overview",
-                subtitle = "A locked-bootloader research manager for one exact firmware.",
+                subtitle = "A locked-bootloader research frontend. Diagnostics only; no root backend is bundled.",
                 trailing = {
                     IconButton(
                         onClick = onRefresh,
@@ -219,13 +220,45 @@ private fun HeroCard(
     report: CompatibilityReport,
     onOpenCompatibility: () -> Unit,
 ) {
-    val exact = report.isExactMatch
-    val accent = if (exact) ZineColors.Primary else ZineColors.Danger
-    val title = if (exact) report.targetDisplayName else device.model.ifBlank { "Unknown device" }
-    val subtitle = if (exact) {
-        "${report.targetId.substringBefore('-')} · ${device.product.ifBlank { "product unknown" }}"
-    } else {
-        "${device.model.ifBlank { "Model unknown" }} · ${device.device.ifBlank { "codename unknown" }}"
+    val target = report.targetVerdict
+    val accent = when (target) {
+        ResearchTargetVerdict.MATCHED -> ZineColors.Primary
+        ResearchTargetVerdict.POTENTIAL_MATCH -> ZineColors.Warning
+        ResearchTargetVerdict.NOT_MATCHED -> ZineColors.Danger
+    }
+    val pillText = when (target) {
+        ResearchTargetVerdict.MATCHED -> "TARGET MATCHED"
+        ResearchTargetVerdict.POTENTIAL_MATCH -> "POTENTIAL MATCH"
+        ResearchTargetVerdict.NOT_MATCHED -> "NOT THIS DEVICE"
+    }
+    val tone = when (target) {
+        ResearchTargetVerdict.MATCHED -> PillTone.POSITIVE
+        ResearchTargetVerdict.POTENTIAL_MATCH -> PillTone.WARNING
+        ResearchTargetVerdict.NOT_MATCHED -> PillTone.DANGER
+    }
+    val title = device.model.ifBlank { "Unknown device" }
+    val subtitle = listOf(
+        device.model.ifBlank { "model unknown" },
+        device.device.ifBlank { "codename unknown" },
+        device.product.ifBlank { "product unknown" },
+    ).joinToString(" · ")
+    val body = when (target) {
+        ResearchTargetVerdict.MATCHED ->
+            "Device identity and regional variant match the public GhostLock target. " +
+                "Kernel compatibility is unverified, no backend is attached and root is not established."
+
+        ResearchTargetVerdict.POTENTIAL_MATCH ->
+            "Device identity matches. The regional variant differs from the EEA research target. " +
+                "This is a potential match only. Kernel compatibility is unverified, no backend is attached and root is not established."
+
+        ResearchTargetVerdict.NOT_MATCHED ->
+            "Device identity does not match the research target. No backend may run for this firmware in this build."
+    }
+    val metric = when (target) {
+        ResearchTargetVerdict.POTENTIAL_MATCH ->
+            "${report.passedCount} / ${report.totalCount} checks passed · root not established"
+
+        else -> "${report.passedCount} / ${report.totalCount} checks passed"
     }
 
     ZineCard(
@@ -245,9 +278,13 @@ private fun HeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Pill(
-                        text = if (exact) "EXACT TARGET" else "NOT THIS TARGET",
-                        tone = if (exact) PillTone.POSITIVE else PillTone.DANGER,
-                        icon = if (exact) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                        text = pillText,
+                        tone = tone,
+                        icon = if (target == ResearchTargetVerdict.MATCHED) {
+                            Icons.Rounded.CheckCircle
+                        } else {
+                            Icons.Rounded.Warning
+                        },
                     )
                     Text(
                         text = "TARGET 01",
@@ -269,30 +306,25 @@ private fun HeroCard(
                 )
                 VSpace(14.dp)
                 Text(
-                    text = if (exact) {
-                        "Every mandatory firmware check passed. This pattern matches the public GhostLock target."
-                    } else {
-                        "This phone is not the target. No backend may run for this firmware in this build."
-                    },
+                    text = body,
                     style = MaterialTheme.typography.bodyMedium,
                     color = ZineColors.TextMuted,
                 )
                 VSpace(16.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .padding(0.dp),
-                    )
                     Icon(
-                        imageVector = if (exact) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                        imageVector = if (target == ResearchTargetVerdict.MATCHED) {
+                            Icons.Rounded.CheckCircle
+                        } else {
+                            Icons.Rounded.Warning
+                        },
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(
-                        text = "${report.passedCount} / ${report.totalCount} checks passed",
+                        text = metric,
                         style = MaterialTheme.typography.labelMedium,
                         color = accent,
                     )

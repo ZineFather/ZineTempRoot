@@ -370,7 +370,7 @@ class SessionControllerTest {
         assertEquals(SessionState.EXPIRED, session.state)
         assertEquals(SessionEndReason.REBOOT_DETECTED, session.endReason)
         assertFalse(session.isOpen)
-        assertEquals("boot-2", fixture.bootId.value)
+        assertEquals("boot-2", fixture.controller.state.value.bootId)
         assertTrue(fixture.log.entries.value.any { it.message.contains("expired") && it.message.contains("boot ID") })
     }
 
