@@ -65,22 +65,51 @@ class CompatibilityEngineTest {
     }
 
     @Test
-    fun xxRegionalVariantIsPotentialMatchNotExactAndNotRoot() {
+    fun xxRegionalVariantIsSupportedMatchButRootIsNotEstablished() {
         val report = engine.evaluate(xxVariantDevice())
+
+        assertEquals(IdentityVerdict.MATCHED, report.identityVerdict)
+        assertEquals(RegionalVariantState.SUPPORTED_VARIANT, report.regionalVariant)
+        assertEquals(ResearchTargetVerdict.MATCHED, report.targetVerdict)
+        assertEquals(KernelCompatibilityState.UNVERIFIED, report.kernelCompatibility)
+        assertEquals(BackendState.UNAVAILABLE, report.backendState)
+        assertEquals(RootState.NOT_ESTABLISHED, report.rootState)
+        assertTrue(report.isExactMatch)
+        assertEquals(12, report.passedCount)
+        assertEquals(12, report.totalCount)
+        assertTrue(report.failedChecks.isEmpty())
+        assertTrue(report.differingChecks.isEmpty())
+        assertEquals(CheckState.PASS, report.checks.first { it.id == "kernel" }.state)
+        assertEquals(CheckState.PASS, report.checks.first { it.id == "csc" }.state)
+    }
+
+    @Test
+    fun xsgVariantOfSameFirmwareMatches() {
+        val report = engine.evaluate(
+            xxVariantDevice().copy(cscSalesCode = "XSG", cscCountryCode = "AE"),
+        )
+
+        assertEquals(IdentityVerdict.MATCHED, report.identityVerdict)
+        assertEquals(RegionalVariantState.SUPPORTED_VARIANT, report.regionalVariant)
+        assertEquals(ResearchTargetVerdict.MATCHED, report.targetVerdict)
+        assertEquals(RootState.NOT_ESTABLISHED, report.rootState)
+        assertEquals(12, report.passedCount)
+    }
+
+    @Test
+    fun unknownRegionalProductStaysPotentialMatch() {
+        val report = engine.evaluate(
+            xxVariantDevice().copy(
+                product = "a52sxqz3",
+                fingerprint = "samsung/a52sxqz3/a52sxq:14/UP1A.231005.007/A528BXXSBGYI3:user/release-keys",
+            ),
+        )
 
         assertEquals(IdentityVerdict.MATCHED, report.identityVerdict)
         assertEquals(RegionalVariantState.DIFFERENT, report.regionalVariant)
         assertEquals(ResearchTargetVerdict.POTENTIAL_MATCH, report.targetVerdict)
-        assertEquals(KernelCompatibilityState.UNVERIFIED, report.kernelCompatibility)
-        assertEquals(BackendState.UNAVAILABLE, report.backendState)
-        assertEquals(RootState.NOT_ESTABLISHED, report.rootState)
-        assertFalse(report.isExactMatch)
         assertEquals(10, report.passedCount)
-        assertEquals(12, report.totalCount)
-        assertTrue(report.failedChecks.isEmpty())
         assertEquals(setOf("product", "fingerprint"), report.differingChecks.map { it.id }.toSet())
-        assertEquals(CheckState.PASS, report.checks.first { it.id == "kernel" }.state)
-        assertEquals(CheckState.PASS, report.checks.first { it.id == "csc" }.state)
     }
 
     @Test
@@ -109,7 +138,7 @@ class CompatibilityEngineTest {
         assertEquals(RegionalVariantState.UNKNOWN, report.regionalVariant)
         assertEquals(ResearchTargetVerdict.NOT_MATCHED, report.targetVerdict)
         assertEquals(KernelCompatibilityState.NOT_MATCHED, report.kernelCompatibility)
-        assertEquals(setOf("kernel", "product", "fingerprint"), report.failedChecks.map { it.id }.toSet())
+        assertEquals(setOf("kernel"), report.failedChecks.map { it.id }.toSet())
     }
 
     @Test
@@ -117,7 +146,7 @@ class CompatibilityEngineTest {
         val report = engine.evaluate(xxVariantDevice().copy(cscSalesCode = ""))
 
         assertEquals(IdentityVerdict.MATCHED, report.identityVerdict)
-        assertEquals(RegionalVariantState.DIFFERENT, report.regionalVariant)
+        assertEquals(RegionalVariantState.SUPPORTED_VARIANT, report.regionalVariant)
         assertEquals(ResearchTargetVerdict.NOT_MATCHED, report.targetVerdict)
         assertEquals(RootState.NOT_ESTABLISHED, report.rootState)
         assertTrue(report.failedChecks.any { it.id == "csc" })

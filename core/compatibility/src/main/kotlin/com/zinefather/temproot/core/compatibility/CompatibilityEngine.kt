@@ -19,8 +19,9 @@ import com.zinefather.temproot.core.model.TargetSpec
  * Identity checks (model, codename, Android, One UI, build, kernel, security
  * patch) decide whether this is the right device. Regional checks (product,
  * full fingerprint, CSC) decide whether the regional variant matches the
- * research target exactly. A regional difference is reported as DIFFERENT and
- * yields a POTENTIAL_MATCH only; it never yields EXACT_MATCH or root.
+ * research target exactly or is a supported regional variant of the same
+ * firmware build. An unknown regional difference is reported as DIFFERENT and
+ * yields a POTENTIAL_MATCH only. No result ever yields root.
  *
  * A matching kernel string is not proof that a payload works on this build.
  * Kernel compatibility stays UNVERIFIED until a reviewed payload is tested on
@@ -54,15 +55,25 @@ class CompatibilityEngine(
 
         val targetProductSegment = target.fingerprint.split('/').getOrNull(1).orEmpty()
         val actualProductSegment = device.fingerprint.split('/').getOrNull(1).orEmpty()
-        val productDiffers = !device.product.trim().equals(target.product, ignoreCase = true)
+        val actualProduct = device.product.trim()
+        val actualFingerprint = device.fingerprint.trim()
+        val acceptedVariantFingerprints = target.acceptedRegionalFingerprints
+        val acceptedVariantProducts = acceptedVariantFingerprints
+            .mapNotNull { it.split('/').getOrNull(1)?.trim()?.lowercase()?.takeIf(String::isNotEmpty) }
+            .toSet()
+        val productIsAcceptedVariant = actualProduct.isNotEmpty() &&
+            acceptedVariantProducts.contains(actualProduct.lowercase()) &&
+            acceptedVariantFingerprints.any { it.equals(actualFingerprint, ignoreCase = true) }
+
+        val productDiffers = !actualProduct.equals(target.product.trim(), ignoreCase = true)
         val productSegmentDiffers = actualProductSegment.isNotBlank() &&
             !actualProductSegment.equals(targetProductSegment, ignoreCase = true)
         val fingerprintSegmentDiffers = device.fingerprint.split('/').size > 1 && productSegmentDiffers
-        val regionDiffers = productDiffers || productSegmentDiffers
+        val regionDiffers = (productDiffers || productSegmentDiffers) && !productIsAcceptedVariant
 
         val regionalChecks = listOf(
-            regionalProductCheck(target, device, identityMatched, regionDiffers),
-            fingerprintCheck(target, device, identityMatched, regionDiffers, fingerprintSegmentDiffers),
+            regionalProductCheck(target, device, identityMatched, regionDiffers, productIsAcceptedVariant),
+            fingerprintCheck(target, device, identityMatched, regionDiffers, fingerprintSegmentDiffers, productIsAcceptedVariant),
             cscCheck(target, device),
         )
 
@@ -71,6 +82,7 @@ class CompatibilityEngine(
         val regionalVariant = when {
             !identityMatched -> RegionalVariantState.UNKNOWN
             regionDiffers -> RegionalVariantState.DIFFERENT
+            productIsAcceptedVariant -> RegionalVariantState.SUPPORTED_VARIANT
             else -> RegionalVariantState.SAME
         }
         val targetVerdict = when {
@@ -83,9 +95,14 @@ class CompatibilityEngine(
         val passedCount = checks.count { it.state == CheckState.PASS }
 
         val summary = when (targetVerdict) {
-            ResearchTargetVerdict.MATCHED ->
+            ResearchTargetVerdict.MATCHED -> if (productIsAcceptedVariant) {
+                "Device identity matches ${target.model} (${target.device}). Regional variant " +
+                    "${device.product.ifBlank { "unknown" }} is a supported variant of the same firmware build. " +
+                    "Kernel compatibility is unverified, no backend is attached and root is not established."
+            } else {
                 "Device identity and regional variant match ${target.id}. Kernel compatibility is unverified, " +
                     "no backend is attached and root is not established."
+            }
 
             ResearchTargetVerdict.POTENTIAL_MATCH ->
                 "Device identity matches ${target.model} (${target.device}). Regional variant differs: " +
@@ -178,17 +195,20 @@ class CompatibilityEngine(
         device: DeviceSnapshot,
         identityMatched: Boolean,
         regionDiffers: Boolean,
+        acceptedVariant: Boolean,
     ): CompatibilityCheck {
         val actual = device.product.trim()
-        val passed = actual.isNotEmpty() && actual.equals(target.product, ignoreCase = true)
+        val passed = actual.isNotEmpty() && (actual.equals(target.product, ignoreCase = true) || acceptedVariant)
         val state = when {
             passed -> CheckState.PASS
             identityMatched && regionDiffers && actual.isNotEmpty() -> CheckState.DIFFERENT
             else -> CheckState.FAIL
         }
-        val note = when (state) {
-            CheckState.PASS -> null
-            CheckState.DIFFERENT ->
+        val note = when {
+            passed && acceptedVariant ->
+                "Supported regional variant of the same firmware build and kernel. No root run exists for this variant yet."
+            state == CheckState.PASS -> null
+            state == CheckState.DIFFERENT ->
                 "Regional product differs from the EEA target. The research harness gates on the kernel release, " +
                     "not on this product, so this is a potential match. No run exists for this variant."
             else -> "Product is missing or the identity does not match. This cannot be treated as a regional variant."
@@ -210,17 +230,21 @@ class CompatibilityEngine(
         identityMatched: Boolean,
         regionDiffers: Boolean,
         fingerprintSegmentDiffers: Boolean,
+        acceptedVariant: Boolean,
     ): CompatibilityCheck {
         val actual = device.fingerprint.trim()
-        val passed = actual.isNotEmpty() && actual == target.fingerprint
+        val passed = actual.isNotEmpty() && (actual == target.fingerprint || acceptedVariant)
         val state = when {
             passed -> CheckState.PASS
             identityMatched && regionDiffers && fingerprintSegmentDiffers -> CheckState.DIFFERENT
             else -> CheckState.FAIL
         }
-        val note = when (state) {
-            CheckState.PASS -> null
-            CheckState.DIFFERENT ->
+        val note = when {
+            acceptedVariant ->
+                "Supported regional fingerprint for the same firmware build and kernel. " +
+                    "It is not proof that a payload is safe on this variant."
+            state == CheckState.PASS -> null
+            state == CheckState.DIFFERENT ->
                 "The fingerprint product segment differs from the EEA target. This is the regional variant, not a " +
                     "separate firmware identity. It is not proof that a payload is safe on this variant."
             else -> null
