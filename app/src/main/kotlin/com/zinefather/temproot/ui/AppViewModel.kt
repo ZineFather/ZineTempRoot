@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.zinefather.temproot.AppContainer
 import com.zinefather.temproot.backend.BackendDiscovery
+import com.zinefather.temproot.backend.GhostLockPrerequisiteAudit
 import com.zinefather.temproot.backend.StaticBackendDiscovery
 import com.zinefather.temproot.BuildConfig
 import com.zinefather.temproot.core.model.GhostLockResearch
@@ -200,13 +201,17 @@ class AppViewModel(
         val compatible = backendDiscovery.compatible(currentDevice, currentReport)
         val verified = backendDiscovery.verifiedCompatible(currentDevice, currentReport)
         if (compatible.isEmpty()) {
-            val reason = buildMissingBackendReason(currentReport, availabilityAfter, null)
+            val prerequisites = GhostLockPrerequisiteAudit.evaluate(
+                currentDevice, currentReport, backendDiscovery.all().firstOrNull(), availabilityAfter,
+            )
+            val reason = buildMissingBackendReason(currentReport, availabilityAfter, null, prerequisites)
             tempRoot.value = TempRootResult(
                 step = TempRootStep.DONE,
                 running = false,
                 success = false,
                 message = "No compatible temporary-root backend is available for this device.",
                 detail = reason,
+                prerequisites = prerequisites,
             )
             container.sessionLog.append(
                 LogLevel.WARN,
@@ -218,13 +223,17 @@ class AppViewModel(
         }
         if (verified.isEmpty()) {
             val candidate = compatible.first()
-            val reason = buildUnverifiedBackendReason(currentReport, availabilityAfter, candidate)
+            val prerequisites = GhostLockPrerequisiteAudit.evaluate(
+                currentDevice, currentReport, candidate, availabilityAfter,
+            )
+            val reason = buildUnverifiedBackendReason(currentReport, availabilityAfter, candidate, prerequisites)
             tempRoot.value = TempRootResult(
                 step = TempRootStep.DONE,
                 running = false,
                 success = false,
                 message = "A documented candidate backend exists but is not independently verified.",
                 detail = reason,
+                prerequisites = prerequisites,
             )
             container.sessionLog.append(
                 LogLevel.WARN,
@@ -283,6 +292,7 @@ class AppViewModel(
         report: com.zinefather.temproot.core.model.CompatibilityReport,
         availability: com.zinefather.temproot.core.session.ProviderAvailability,
         candidate: com.zinefather.temproot.backend.TempRootBackend?,
+        prerequisites: List<com.zinefather.temproot.backend.Prerequisite>,
     ): String {
         val lines = mutableListOf<String>()
         lines += "Device: ${report.targetDisplayName} (${report.targetId})."
@@ -295,7 +305,7 @@ class AppViewModel(
             lines += candidate.notes
         }
         lines += "No verified temporary-root backend is available for ${report.targetId}."
-        lines += "What is missing: independent on-hardware verification (UID 0 + CAP_DAC_OVERRIDE via ProcfsRootVerifier) for a device-specific backend."
+        lines += GhostLockPrerequisiteAudit.describeMissing(prerequisites)
         lines += "The bootloader stays locked. No partition is changed."
         return lines.joinToString("\n")
     }
@@ -304,6 +314,7 @@ class AppViewModel(
         report: com.zinefather.temproot.core.model.CompatibilityReport,
         availability: com.zinefather.temproot.core.session.ProviderAvailability,
         candidate: com.zinefather.temproot.backend.TempRootBackend,
+        prerequisites: List<com.zinefather.temproot.backend.Prerequisite>,
     ): String {
         val lines = mutableListOf<String>()
         lines += "Device: ${report.targetDisplayName} (${report.targetId})."
@@ -314,7 +325,7 @@ class AppViewModel(
         lines += "Source: ${candidate.sourceUrl}"
         lines += candidate.notes
         lines += "This candidate is NOT executed: no independent reproduction exists, and no payload is run without verification."
-        lines += "What is needed: an independent on-hardware run proving UID 0 and CAP_DAC_OVERRIDE via ProcfsRootVerifier."
+        lines += GhostLockPrerequisiteAudit.describeMissing(prerequisites)
         lines += "The bootloader stays locked. No partition is changed."
         return lines.joinToString("\n")
     }
