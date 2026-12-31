@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,10 +35,16 @@ import com.zinefather.temproot.core.designsystem.ZineColors
 import com.zinefather.temproot.core.designsystem.ZineDivider
 import com.zinefather.temproot.core.designsystem.ZineMono
 import com.zinefather.temproot.core.designsystem.ZineSecondaryButton
+import com.zinefather.temproot.core.model.BackendState
 import com.zinefather.temproot.core.model.CheckState
 import com.zinefather.temproot.core.model.CompatibilityCheck
 import com.zinefather.temproot.core.model.CompatibilityReport
+import com.zinefather.temproot.core.model.IdentityVerdict
+import com.zinefather.temproot.core.model.KernelCompatibilityState
+import com.zinefather.temproot.core.model.RegionalVariantState
 import com.zinefather.temproot.core.model.ResearchStatus
+import com.zinefather.temproot.core.model.ResearchTargetVerdict
+import com.zinefather.temproot.core.model.RootState
 import com.zinefather.temproot.ui.AppUiState
 import com.zinefather.temproot.ui.components.BulletRow
 import com.zinefather.temproot.ui.components.ScreenFooter
@@ -60,7 +67,7 @@ fun CompatibilityScreen(
         item(key = "header") {
             ScreenHeader(
                 title = "Compatibility",
-                subtitle = "Exact firmware identity only. A matching model name is not enough.",
+                subtitle = "Device identity, regional variant and research target are separate results.",
             )
         }
 
@@ -93,26 +100,33 @@ fun CompatibilityScreen(
             // Index 2
             item(key = "fingerprint") { TargetFingerprintCard(report, onCopyText) }
             // Index 3
-            item(key = "checks-firmware") {
+            item(key = "checks-identity") {
                 CheckGroupCard(
-                    group = "Firmware identity",
-                    checks = report.checks.filter { it.group == "Firmware identity" },
+                    group = "Device identity",
+                    checks = report.checks.filter { it.group == "Device identity" },
                 )
             }
             // Index 4
             item(key = "checks-kernel") {
                 CheckGroupCard(
-                    group = "Kernel and region",
-                    checks = report.checks.filter { it.group == "Kernel and region" },
+                    group = "Kernel and security",
+                    checks = report.checks.filter { it.group == "Kernel and security" },
                 )
             }
             // Index 5
-            item(key = "research") { ResearchCard(state.research, onOpenUrl) }
+            item(key = "checks-regional") {
+                CheckGroupCard(
+                    group = "Regional variant",
+                    checks = report.checks.filter { it.group == "Regional variant" },
+                )
+            }
             // Index 6
-            item(key = "limits") { LimitsCard(state.research) }
+            item(key = "research") { ResearchCard(state.research, onOpenUrl) }
             // Index 7
-            item(key = "alternatives") { OtherRoutesCard() }
+            item(key = "limits") { LimitsCard(state.research) }
             // Index 8
+            item(key = "alternatives") { OtherRoutesCard() }
+            // Index 9
             item(key = "footer") {
                 ScreenFooter(
                     "Research documents checked ${state.research.documentsCheckedOn} · Match is not permission to run code",
@@ -124,10 +138,58 @@ fun CompatibilityScreen(
 
 @Composable
 private fun VerdictCard(report: CompatibilityReport, appVersion: String) {
-    val exact = report.isExactMatch
-    val accent = if (exact) ZineColors.Primary else ZineColors.Danger
-    val tone = if (exact) PillTone.POSITIVE else PillTone.DANGER
-    val icon = if (exact) Icons.Rounded.CheckCircle else Icons.Rounded.Warning
+    val accent = when (report.targetVerdict) {
+        ResearchTargetVerdict.MATCHED -> ZineColors.Primary
+        ResearchTargetVerdict.POTENTIAL_MATCH -> ZineColors.Warning
+        ResearchTargetVerdict.NOT_MATCHED -> ZineColors.Danger
+    }
+    val pillText = when (report.targetVerdict) {
+        ResearchTargetVerdict.MATCHED -> "TARGET MATCHED"
+        ResearchTargetVerdict.POTENTIAL_MATCH -> "POTENTIAL MATCH"
+        ResearchTargetVerdict.NOT_MATCHED -> "NOT MATCHED"
+    }
+    val tone = when (report.targetVerdict) {
+        ResearchTargetVerdict.MATCHED -> PillTone.POSITIVE
+        ResearchTargetVerdict.POTENTIAL_MATCH -> PillTone.WARNING
+        ResearchTargetVerdict.NOT_MATCHED -> PillTone.DANGER
+    }
+    val icon = if (report.targetVerdict == ResearchTargetVerdict.MATCHED) {
+        Icons.Rounded.CheckCircle
+    } else {
+        Icons.Rounded.Warning
+    }
+
+    val identityLabel = when (report.identityVerdict) {
+        IdentityVerdict.MATCHED -> "MATCHED"
+        IdentityVerdict.MISMATCHED -> "NOT MATCHED"
+    }
+    val identityColor = if (report.identityVerdict == IdentityVerdict.MATCHED) ZineColors.Primary else ZineColors.Danger
+    val regionalLabel = when (report.regionalVariant) {
+        RegionalVariantState.SAME -> "SAME AS TARGET"
+        RegionalVariantState.DIFFERENT -> "DIFFERENT"
+        RegionalVariantState.UNKNOWN -> "UNKNOWN"
+    }
+    val regionalColor = when (report.regionalVariant) {
+        RegionalVariantState.SAME -> ZineColors.Primary
+        RegionalVariantState.DIFFERENT -> ZineColors.Warning
+        RegionalVariantState.UNKNOWN -> ZineColors.TextMuted
+    }
+    val targetLabel = when (report.targetVerdict) {
+        ResearchTargetVerdict.MATCHED -> "MATCHED"
+        ResearchTargetVerdict.POTENTIAL_MATCH -> "POTENTIAL MATCH"
+        ResearchTargetVerdict.NOT_MATCHED -> "NOT MATCHED"
+    }
+    val kernelLabel = when (report.kernelCompatibility) {
+        KernelCompatibilityState.UNVERIFIED -> "UNVERIFIED"
+        KernelCompatibilityState.NOT_MATCHED -> "NOT MATCHED"
+    }
+    val kernelColor = if (report.kernelCompatibility == KernelCompatibilityState.UNVERIFIED) ZineColors.Warning else ZineColors.Danger
+    val backendLabel = when (report.backendState) {
+        BackendState.UNAVAILABLE -> "UNAVAILABLE"
+    }
+    val rootLabel = when (report.rootState) {
+        RootState.NOT_ESTABLISHED -> "NOT VERIFIED"
+    }
 
     ZineCard(
         containerColor = ZineColors.SurfaceRaised,
@@ -145,42 +207,58 @@ private fun VerdictCard(report: CompatibilityReport, appVersion: String) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Eyebrow("VERDICT", color = accent)
-                    Pill(
-                        text = if (exact) "EXACT MATCH" else "NOT COMPATIBLE",
-                        tone = tone,
-                        icon = icon,
-                    )
+                    Eyebrow("COMPATIBILITY STATUS", color = accent)
+                    Pill(text = pillText, tone = tone, icon = icon)
                 }
-                VSpace(16.dp)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = "${report.passedCount} / ${report.totalCount}",
-                        style = MaterialTheme.typography.displayLarge,
-                        color = ZineColors.Text,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "checks passed",
-                        modifier = Modifier.padding(bottom = 7.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ZineColors.TextMuted,
-                    )
-                }
+                VSpace(12.dp)
+                StatusRow("Device identity", identityLabel, identityColor)
+                StatusRow("Regional variant", regionalLabel, regionalColor)
+                StatusRow("Research target", targetLabel, accent)
+                StatusRow("Kernel compatibility", kernelLabel, kernelColor)
+                StatusRow("Backend", backendLabel, ZineColors.Danger)
+                StatusRow("Root availability", rootLabel, ZineColors.Danger)
                 VSpace(10.dp)
                 Text(
                     text = report.summary,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (exact) ZineColors.TextMuted else ZineColors.Danger,
+                    color = ZineColors.TextMuted,
                 )
-                VSpace(10.dp)
+                VSpace(8.dp)
+                val diff = report.differingChecks.size
                 Text(
-                    text = "An exact match does not enable root. ZineTempRoot $appVersion bundles no backend.",
+                    text = "${report.passedCount} / ${report.totalCount} checks passed" +
+                        if (diff > 0) " · $diff regional difference${if (diff == 1) "" else "s"}" else "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ZineColors.TextMuted,
+                )
+                VSpace(8.dp)
+                Text(
+                    text = "A target match does not enable root. ZineTempRoot $appVersion bundles no backend.",
                     style = MaterialTheme.typography.bodySmall,
                     color = ZineColors.TextFaint,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun StatusRow(label: String, value: String, valueColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ZineColors.TextMuted,
+        )
+        Text(
+            text = value,
+            style = ZineMono.Tiny.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp),
+            color = valueColor,
+        )
     }
 }
 
@@ -235,8 +313,10 @@ private fun CheckGroupCard(
             color = ZineColors.Text,
         )
         VSpace(2.dp)
+        val different = checks.count { it.state == CheckState.DIFFERENT }
         Text(
-            text = "$passed of ${checks.size} passed",
+            text = "$passed of ${checks.size} passed" +
+                if (different > 0) " · $different difference${if (different == 1) "" else "s"}" else "",
             style = MaterialTheme.typography.bodySmall,
             color = ZineColors.TextMuted,
         )
@@ -250,15 +330,23 @@ private fun CheckGroupCard(
 
 @Composable
 private fun CheckRow(check: CompatibilityCheck) {
-    val passed = check.state == CheckState.PASS
-    val accent = if (passed) ZineColors.Primary else ZineColors.Danger
+    val accent = when (check.state) {
+        CheckState.PASS -> ZineColors.Primary
+        CheckState.FAIL -> ZineColors.Danger
+        CheckState.DIFFERENT -> ZineColors.Warning
+    }
+    val label = when (check.state) {
+        CheckState.PASS -> "PASS"
+        CheckState.FAIL -> "FAIL"
+        CheckState.DIFFERENT -> "DIFFERENT"
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
         StatusIconCircle(
-            icon = if (passed) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+            icon = if (check.state == CheckState.PASS) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
             tint = accent,
             modifier = Modifier.size(34.dp),
             iconSize = 18.dp,
@@ -276,7 +364,7 @@ private fun CheckRow(check: CompatibilityCheck) {
                     color = ZineColors.Text,
                 )
                 Text(
-                    text = if (passed) "PASS" else "FAIL",
+                    text = label,
                     style = ZineMono.Tiny.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp),
                     color = accent,
                 )
@@ -290,7 +378,7 @@ private fun CheckRow(check: CompatibilityCheck) {
             Text(
                 text = "Actual · ${check.actual}",
                 style = ZineMono.Value.copy(fontSize = 11.sp, lineHeight = 16.sp),
-                color = if (passed) ZineColors.TextMuted else ZineColors.Danger,
+                color = if (check.state == CheckState.FAIL) ZineColors.Danger else ZineColors.TextMuted,
             )
             val note = check.note
             if (!note.isNullOrBlank()) {
