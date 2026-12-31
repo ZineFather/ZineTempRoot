@@ -23,6 +23,12 @@ data class TargetSpec(
     val securityPatch: String,
     /** If null, the region is bound by the product segment in [fingerprint]. */
     val acceptedCscSalesCodes: Set<String>? = null,
+    /**
+     * Other regional fingerprints that belong to the same firmware build and
+     * kernel. A device with one of these fingerprints is a supported regional
+     * variant of the target, not a different firmware.
+     */
+    val acceptedRegionalFingerprints: Set<String> = emptySet(),
     val researchSourceUrl: String,
     val researchSourceLabel: String,
 )
@@ -43,6 +49,10 @@ object GhostLockTargets {
         fingerprint = "samsung/a52sxqeea/a52sxq:14/UP1A.231005.007/A528BXXSBGYI3:user/release-keys",
         securityPatch = "2025-09-01",
         acceptedCscSalesCodes = null,
+        acceptedRegionalFingerprints = setOf(
+            // Multi-region product (XX). Same SM-A528B build and kernel; for example CSC XSG (UAE).
+            "samsung/a52sxqxx/a52sxq:14/UP1A.231005.007/A528BXXSBGYI3:user/release-keys",
+        ),
         researchSourceUrl = "https://github.com/JingMatrix/pixel-ksu-root",
         researchSourceLabel = "JingMatrix/pixel-ksu-root",
     )

@@ -17,6 +17,9 @@ enum class IdentityVerdict {
 /** Whether the device's regional product matches the research target's regional product. */
 enum class RegionalVariantState {
     SAME,
+
+    /** Same firmware build and kernel, but a different accepted regional product (for example XX/XSG). */
+    SUPPORTED_VARIANT,
     DIFFERENT,
     UNKNOWN,
 }
@@ -71,7 +74,7 @@ data class CompatibilityReport(
     val totalCount: Int,
     val summary: String,
 ) {
-    /** True only when identity, regional variant and CSC all match the research target. */
+    /** True when identity, CSC and regional variant (exact or supported variant) all match the target. */
     val isExactMatch: Boolean
         get() = targetVerdict == ResearchTargetVerdict.MATCHED
 

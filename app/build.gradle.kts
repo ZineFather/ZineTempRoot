@@ -13,7 +13,7 @@ android {
         applicationId = "com.zinefather.temproot"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -22,13 +22,28 @@ android {
         }
     }
 
+    signingConfigs {
+        // Test-only key for CI release builds. It is public and must never be used for a store release.
+        create("releaseTest") {
+            storeFile = rootProject.file("signing/zinetemproot-test.jks")
+            storePassword = "zinetemproot"
+            keyAlias = "zinetemproot"
+            keyPassword = "zinetemproot"
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // The optimized release build avoids the debug frame drops seen on device.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (rootProject.file("signing/zinetemproot-test.jks").isFile) {
+                signingConfig = signingConfigs.getByName("releaseTest")
+            }
         }
     }
 

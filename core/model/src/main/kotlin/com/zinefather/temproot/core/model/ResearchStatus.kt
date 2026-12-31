@@ -42,7 +42,7 @@ object GhostLockResearch {
         limitations = listOf(
             "Temporary only. A full reboot ends the root session.",
             "A failed race or collateral side effect can crash or reboot the phone. The stage disables two apps before the first boot because WebView renderers could trigger a panic.",
-            "The target fingerprint is the EEA product a52sxqeea. Other region builds need a separate, verified target entry.",
+            "The research target fingerprint is the EEA product a52sxqeea. The a52sxqxx product (multi-region, for example CSC XSG) is accepted as a supported regional variant of the same firmware build and kernel. Other region builds need a separate, verified target entry.",
             "The target needs a custom KernelSU module for this 5.4 kernel. No prebuilt APK or public module is included here.",
             "Samsung KDP, DEFEX, CFI, SELinux and kprobe limits make the chain device-specific and fragile. A kprobe on this build can panic the device.",
             "This app cannot verify the bootloader lock state with certainty. It only reads boot properties and never unlocks, flashes, or changes partitions.",
