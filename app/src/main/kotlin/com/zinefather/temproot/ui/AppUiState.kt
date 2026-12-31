@@ -17,4 +17,6 @@ data class AppUiState(
     val session: SessionSnapshot = SessionSnapshot(),
     val logs: List<LogEntry> = emptyList(),
     val appVersion: String = "",
+    val payloadPath: String = "",
+    val expectedHash: String = "",
 )

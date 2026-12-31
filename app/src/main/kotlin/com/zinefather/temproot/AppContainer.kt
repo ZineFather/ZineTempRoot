@@ -13,12 +13,13 @@ import com.zinefather.temproot.core.session.ProcfsRootVerifier
 import com.zinefather.temproot.core.session.SessionController
 import com.zinefather.temproot.core.session.SessionLog
 import com.zinefather.temproot.core.session.SystemEpochClock
-import com.zinefather.temproot.core.session.UnavailableRootProvider
+import com.zinefather.temproot.session.SharedPrefsPayloadConfigStore
+import com.zinefather.temproot.session.ShizukuRootProvider
 import java.io.File
 
 /**
- * Manual dependency graph. The only root backend wired here is
- * [UnavailableRootProvider]. There is no exploit loader and no native library.
+ * Manual dependency graph. Root backend is a Shizuku-backed payload runner.
+ * It reports unavailable unless Shizuku is running, permitted and configured.
  */
 class AppContainer(application: Application) {
     val appContext = application.applicationContext
@@ -33,8 +34,9 @@ class AppContainer(application: Application) {
         clock = clock,
     )
 
+    val payloadConfigStore = SharedPrefsPayloadConfigStore(appContext)
     val sessionController = SessionController(
-        provider = UnavailableRootProvider(),
+        provider = ShizukuRootProvider(payloadConfigStore),
         verifier = ProcfsRootVerifier(clock = clock),
         bootIds = ProcfsBootIdProvider(),
         store = FileSessionStore(File(appContext.filesDir, "session/session-state.json")),

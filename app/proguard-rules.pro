@@ -8,3 +8,6 @@
 -keepclasseswithmembers class com.zinefather.temproot.** { kotlinx.serialization.KSerializer serializer(...); }
 -keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
 -keepclasseswithmembers class kotlinx.serialization.json.** { kotlinx.serialization.KSerializer serializer(...); }
+
+# Keep Shizuku binder entry points.
+-keep class rikka.shizuku.** { *; }

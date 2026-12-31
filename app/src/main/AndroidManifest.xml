@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      No Android permissions are requested. In particular:
-      no INTERNET, no QUERY_ALL_PACKAGES, no storage, no root request.
+      Shizuku is optional. It is used only when the user installs the Shizuku app
+      and grants permission. The app itself still requests no dangerous permission.
     -->
     <application
         android:name=".ZineApplication"
@@ -26,6 +26,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Shizuku binder provider. Required only when Shizuku is installed. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:directBootAware="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
     </application>
 
 </manifest>
