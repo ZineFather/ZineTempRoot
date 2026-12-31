@@ -42,6 +42,7 @@ import com.zinefather.temproot.core.designsystem.ZinePrimaryButton
 import com.zinefather.temproot.core.designsystem.ZineSecondaryButton
 import com.zinefather.temproot.core.model.CompatibilityReport
 import com.zinefather.temproot.core.model.DeviceSnapshot
+import com.zinefather.temproot.core.model.RegionalVariantState
 import com.zinefather.temproot.core.model.ResearchTargetVerdict
 import com.zinefather.temproot.ui.AppUiState
 import com.zinefather.temproot.ui.SessionHeadline
@@ -243,9 +244,13 @@ private fun HeroCard(
         device.product.ifBlank { "product unknown" },
     ).joinToString(" · ")
     val body = when (target) {
-        ResearchTargetVerdict.MATCHED ->
+        ResearchTargetVerdict.MATCHED -> if (report.regionalVariant == RegionalVariantState.SUPPORTED_VARIANT) {
+            "Device identity matches. The regional variant (${device.product}) is a supported variant of the same " +
+                "firmware build. Kernel compatibility is unverified, no backend is attached and root is not established."
+        } else {
             "Device identity and regional variant match the public GhostLock target. " +
                 "Kernel compatibility is unverified, no backend is attached and root is not established."
+        }
 
         ResearchTargetVerdict.POTENTIAL_MATCH ->
             "Device identity matches. The regional variant differs from the EEA research target. " +
