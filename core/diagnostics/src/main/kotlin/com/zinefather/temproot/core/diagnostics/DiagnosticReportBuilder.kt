@@ -67,8 +67,14 @@ class DiagnosticReportBuilder {
             appendLine("Verdict: not available (device scan did not complete)")
         } else {
             appendLine("Target: ${report.targetId} (${report.targetDisplayName})")
-            appendLine("Verdict: ${report.verdict}")
+            appendLine("Device identity: ${report.identityVerdict}")
+            appendLine("Regional variant: ${report.regionalVariant}")
+            appendLine("Research target: ${report.targetVerdict}")
+            appendLine("Kernel compatibility: ${report.kernelCompatibility}")
+            appendLine("Backend: ${report.backendState}")
+            appendLine("Root availability: ${report.rootState}")
             appendLine("Checks passed: ${report.passedCount}/${report.totalCount}")
+            appendLine("Regional differences: ${report.differingChecks.joinToString(", ") { it.id }.ifBlank { "none" }}")
             appendLine("Summary: ${report.summary}")
             appendLine("Target fingerprint: ${report.targetFingerprint}")
             for (check in report.checks) {

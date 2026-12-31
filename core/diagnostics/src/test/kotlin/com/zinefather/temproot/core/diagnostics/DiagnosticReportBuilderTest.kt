@@ -75,7 +75,12 @@ class DiagnosticReportBuilderTest {
         )
 
         assertTrue(text.contains("ZineTempRoot diagnostic report"))
-        assertTrue(text.contains("Verdict: EXACT_MATCH"))
+        assertTrue(text.contains("Device identity: MATCHED"))
+        assertTrue(text.contains("Regional variant: SAME"))
+        assertTrue(text.contains("Research target: MATCHED"))
+        assertTrue(text.contains("Kernel compatibility: UNVERIFIED"))
+        assertTrue(text.contains("Backend: UNAVAILABLE"))
+        assertTrue(text.contains("Root availability: NOT_ESTABLISHED"))
         assertTrue(text.contains("Checks passed: 12/12"))
         assertTrue(text.contains("CVE-2026-43499"))
         assertTrue(text.contains("State: IDLE"))

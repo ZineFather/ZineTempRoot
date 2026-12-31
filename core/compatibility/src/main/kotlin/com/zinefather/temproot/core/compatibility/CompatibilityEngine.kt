@@ -1,18 +1,31 @@
 package com.zinefather.temproot.core.compatibility
 
+import com.zinefather.temproot.core.model.BackendState
 import com.zinefather.temproot.core.model.CheckState
 import com.zinefather.temproot.core.model.CompatibilityCheck
 import com.zinefather.temproot.core.model.CompatibilityReport
-import com.zinefather.temproot.core.model.CompatibilityVerdict
 import com.zinefather.temproot.core.model.DeviceSnapshot
 import com.zinefather.temproot.core.model.GhostLockTargets
+import com.zinefather.temproot.core.model.IdentityVerdict
+import com.zinefather.temproot.core.model.KernelCompatibilityState
+import com.zinefather.temproot.core.model.RegionalVariantState
+import com.zinefather.temproot.core.model.ResearchTargetVerdict
+import com.zinefather.temproot.core.model.RootState
 import com.zinefather.temproot.core.model.TargetSpec
 
 /**
  * Compares a device snapshot with firmware-exact research targets.
  *
- * Every mandatory field must match. A matching model name, a similar kernel or
- * a newer security patch does not make a device compatible.
+ * Identity checks (model, codename, Android, One UI, build, kernel, security
+ * patch) decide whether this is the right device. Regional checks (product,
+ * full fingerprint, CSC) decide whether the regional variant matches the
+ * research target exactly. A regional difference is reported as DIFFERENT and
+ * yields a POTENTIAL_MATCH only; it never yields EXACT_MATCH or root.
+ *
+ * A matching kernel string is not proof that a payload works on this build.
+ * Kernel compatibility stays UNVERIFIED until a reviewed payload is tested on
+ * hardware. No backend is bundled, so backend state is UNAVAILABLE and root
+ * state is NOT_ESTABLISHED.
  */
 class CompatibilityEngine(
     private val targets: List<TargetSpec> = GhostLockTargets.ALL,
@@ -24,51 +37,85 @@ class CompatibilityEngine(
     fun evaluate(device: DeviceSnapshot): CompatibilityReport {
         val target = targets.maxByOrNull { identityScore(it, device) } ?: targets.first()
 
-        val checks = buildList {
-            add(textCheck("manufacturer", FIRMWARE, "Manufacturer", target.manufacturer, device.manufacturer, ignoreCase = true))
-            add(textCheck("brand", FIRMWARE, "Brand", target.brand, device.brand, ignoreCase = true))
-            add(textCheck("model", FIRMWARE, "Model", target.model, device.model, ignoreCase = true))
-            add(textCheck("device", FIRMWARE, "Codename", target.device, device.device, ignoreCase = true))
-            add(textCheck("product", FIRMWARE, "Product", target.product, device.product, ignoreCase = true))
-            add(
-                check(
-                    id = "fingerprint",
-                    group = FIRMWARE,
-                    title = "Full fingerprint",
-                    expected = target.fingerprint,
-                    actual = device.fingerprint,
-                    passed = device.fingerprint.isNotBlank() && device.fingerprint == target.fingerprint,
-                )
-            )
-            add(textCheck("android", FIRMWARE, "Android release", target.androidRelease, device.androidRelease))
-            add(textCheck("oneui", FIRMWARE, "One UI version", target.oneUiVersion, device.oneUiVersion))
-            add(textCheck("build", FIRMWARE, "Build number", target.buildNumber, device.buildNumber))
-            add(textCheck("kernel", KERNEL_AND_REGION, "Kernel release", target.kernelVersion, device.kernelVersion))
-            add(
-                textCheck(
-                    id = "security_patch",
-                    group = KERNEL_AND_REGION,
-                    title = "Security patch",
-                    expected = target.securityPatch,
-                    actual = device.securityPatch,
-                )
-            )
-            add(cscCheck(target, device))
+        val identityChecks = listOf(
+            textCheck("manufacturer", IDENTITY, "Manufacturer", target.manufacturer, device.manufacturer, ignoreCase = true),
+            textCheck("brand", IDENTITY, "Brand", target.brand, device.brand, ignoreCase = true),
+            textCheck("model", IDENTITY, "Model", target.model, device.model, ignoreCase = true),
+            textCheck("device", IDENTITY, "Codename", target.device, device.device, ignoreCase = true),
+            textCheck("android", IDENTITY, "Android release", target.androidRelease, device.androidRelease),
+            textCheck("oneui", IDENTITY, "One UI version", target.oneUiVersion, device.oneUiVersion),
+            buildCheck(target, device),
+            textCheck("kernel", KERNEL, "Kernel release", target.kernelVersion, device.kernelVersion),
+            textCheck("security_patch", KERNEL, "Security patch", target.securityPatch, device.securityPatch),
+        )
+
+        val identityMatched = identityChecks.all { it.state == CheckState.PASS }
+        val kernelMatched = identityChecks.first { it.id == "kernel" }.state == CheckState.PASS
+
+        val targetProductSegment = target.fingerprint.split('/').getOrNull(1).orEmpty()
+        val actualProductSegment = device.fingerprint.split('/').getOrNull(1).orEmpty()
+        val productDiffers = !device.product.trim().equals(target.product, ignoreCase = true)
+        val productSegmentDiffers = actualProductSegment.isNotBlank() &&
+            !actualProductSegment.equals(targetProductSegment, ignoreCase = true)
+        val fingerprintSegmentDiffers = device.fingerprint.split('/').size > 1 && productSegmentDiffers
+        val regionDiffers = productDiffers || productSegmentDiffers
+
+        val regionalChecks = listOf(
+            regionalProductCheck(target, device, identityMatched, regionDiffers),
+            fingerprintCheck(target, device, identityMatched, regionDiffers, fingerprintSegmentDiffers),
+            cscCheck(target, device),
+        )
+
+        val cscPassed = regionalChecks.first { it.id == "csc" }.state == CheckState.PASS
+        val regionalFailed = regionalChecks.any { it.state == CheckState.FAIL }
+        val regionalVariant = when {
+            !identityMatched -> RegionalVariantState.UNKNOWN
+            regionDiffers -> RegionalVariantState.DIFFERENT
+            else -> RegionalVariantState.SAME
+        }
+        val targetVerdict = when {
+            !identityMatched || !cscPassed || regionalFailed -> ResearchTargetVerdict.NOT_MATCHED
+            regionDiffers -> ResearchTargetVerdict.POTENTIAL_MATCH
+            else -> ResearchTargetVerdict.MATCHED
         }
 
+        val checks = identityChecks + regionalChecks
         val passedCount = checks.count { it.state == CheckState.PASS }
-        val failed = checks.filter { it.state == CheckState.FAIL }
-        val exact = failed.isEmpty()
 
-        val summary = if (exact) {
-            "All $passedCount firmware checks passed for ${target.id}."
-        } else {
-            "Firmware does not match ${target.id}. Failed checks: " +
-                failed.joinToString(", ") { it.title } + "."
+        val summary = when (targetVerdict) {
+            ResearchTargetVerdict.MATCHED ->
+                "Device identity and regional variant match ${target.id}. Kernel compatibility is unverified, " +
+                    "no backend is attached and root is not established."
+
+            ResearchTargetVerdict.POTENTIAL_MATCH ->
+                "Device identity matches ${target.model} (${target.device}). Regional variant differs: " +
+                    "product ${device.product.ifBlank { "unknown" }}, expected ${target.product}. " +
+                    "Research target is a potential match only. Kernel compatibility is unverified, " +
+                    "no backend is attached and root is not established."
+
+            ResearchTargetVerdict.NOT_MATCHED -> {
+                val failed = checks.filter { it.state == CheckState.FAIL }
+                if (identityMatched) {
+                    "Device identity matches ${target.model} (${target.device}), but the regional CSC check failed. " +
+                        "Research target is not matched."
+                } else {
+                    "Device identity does not match ${target.id}. Failed checks: " +
+                        failed.joinToString(", ") { it.title } + "."
+                }
+            }
         }
 
         return CompatibilityReport(
-            verdict = if (exact) CompatibilityVerdict.EXACT_MATCH else CompatibilityVerdict.INCOMPATIBLE,
+            identityVerdict = if (identityMatched) IdentityVerdict.MATCHED else IdentityVerdict.MISMATCHED,
+            regionalVariant = regionalVariant,
+            targetVerdict = targetVerdict,
+            kernelCompatibility = if (kernelMatched) {
+                KernelCompatibilityState.UNVERIFIED
+            } else {
+                KernelCompatibilityState.NOT_MATCHED
+            },
+            backendState = BackendState.UNAVAILABLE,
+            rootState = RootState.NOT_ESTABLISHED,
             targetId = target.id,
             targetDisplayName = target.displayName,
             targetFingerprint = target.fingerprint,
@@ -84,12 +131,17 @@ class CompatibilityEngine(
         target.brand.equals(device.brand.trim(), ignoreCase = true),
         target.model.equals(device.model.trim(), ignoreCase = true),
         target.device.equals(device.device.trim(), ignoreCase = true),
-        target.product.equals(device.product.trim(), ignoreCase = true),
-        target.buildNumber == device.buildNumber.trim(),
+        target.androidRelease == device.androidRelease.trim(),
+        target.oneUiVersion == device.oneUiVersion.trim(),
+        target.buildNumber == buildCodeOf(device.buildNumber),
         target.kernelVersion == device.kernelVersion.trim(),
+        target.securityPatch == device.securityPatch.trim(),
         target.fingerprint == device.fingerprint.trim(),
     ).count { it }
 
+    /**
+     * Identity check. An empty or unknown value fails closed.
+     */
     private fun textCheck(
         id: String,
         group: String,
@@ -100,7 +152,88 @@ class CompatibilityEngine(
     ): CompatibilityCheck {
         val cleaned = actual.trim()
         val passed = cleaned.isNotEmpty() && cleaned.equals(expected, ignoreCase = ignoreCase)
-        return check(id, group, title, expected, cleaned, passed)
+        return check(id, group, title, expected, cleaned, if (passed) CheckState.PASS else CheckState.FAIL)
+    }
+
+    private fun buildCheck(target: TargetSpec, device: DeviceSnapshot): CompatibilityCheck {
+        val actual = device.buildNumber.trim()
+        // Samsung reports Build.DISPLAY as "<base id>.<build number>", for example
+        // "UP1A.231005.007.A528BXXSBGYI3". Compare the firmware build code.
+        val buildCode = buildCodeOf(actual)
+        val passed = buildCode.isNotEmpty() && buildCode == target.buildNumber
+        return check(
+            id = "build",
+            group = IDENTITY,
+            title = "Build number",
+            expected = target.buildNumber,
+            actual = actual,
+            state = if (passed) CheckState.PASS else CheckState.FAIL,
+        )
+    }
+
+    private fun buildCodeOf(buildDisplay: String): String = buildDisplay.trim().substringAfterLast('.')
+
+    private fun regionalProductCheck(
+        target: TargetSpec,
+        device: DeviceSnapshot,
+        identityMatched: Boolean,
+        regionDiffers: Boolean,
+    ): CompatibilityCheck {
+        val actual = device.product.trim()
+        val passed = actual.isNotEmpty() && actual.equals(target.product, ignoreCase = true)
+        val state = when {
+            passed -> CheckState.PASS
+            identityMatched && regionDiffers && actual.isNotEmpty() -> CheckState.DIFFERENT
+            else -> CheckState.FAIL
+        }
+        val note = when (state) {
+            CheckState.PASS -> null
+            CheckState.DIFFERENT ->
+                "Regional product differs from the EEA target. The research harness gates on the kernel release, " +
+                    "not on this product, so this is a potential match. No run exists for this variant."
+            else -> "Product is missing or the identity does not match. This cannot be treated as a regional variant."
+        }
+        return check(
+            id = "product",
+            group = REGIONAL,
+            title = "Product",
+            expected = target.product,
+            actual = actual,
+            state = state,
+            note = note,
+        )
+    }
+
+    private fun fingerprintCheck(
+        target: TargetSpec,
+        device: DeviceSnapshot,
+        identityMatched: Boolean,
+        regionDiffers: Boolean,
+        fingerprintSegmentDiffers: Boolean,
+    ): CompatibilityCheck {
+        val actual = device.fingerprint.trim()
+        val passed = actual.isNotEmpty() && actual == target.fingerprint
+        val state = when {
+            passed -> CheckState.PASS
+            identityMatched && regionDiffers && fingerprintSegmentDiffers -> CheckState.DIFFERENT
+            else -> CheckState.FAIL
+        }
+        val note = when (state) {
+            CheckState.PASS -> null
+            CheckState.DIFFERENT ->
+                "The fingerprint product segment differs from the EEA target. This is the regional variant, not a " +
+                    "separate firmware identity. It is not proof that a payload is safe on this variant."
+            else -> null
+        }
+        return check(
+            id = "fingerprint",
+            group = REGIONAL,
+            title = "Full fingerprint",
+            expected = target.fingerprint,
+            actual = actual,
+            state = state,
+            note = note,
+        )
     }
 
     private fun cscCheck(target: TargetSpec, device: DeviceSnapshot): CompatibilityCheck {
@@ -119,7 +252,7 @@ class CompatibilityEngine(
             else -> null
         }
 
-        return check("csc", KERNEL_AND_REGION, "CSC sales code", expected, actual, passed, note)
+        return check("csc", REGIONAL, "CSC sales code", expected, actual, if (passed) CheckState.PASS else CheckState.FAIL, note)
     }
 
     private fun check(
@@ -128,7 +261,7 @@ class CompatibilityEngine(
         title: String,
         expected: String,
         actual: String,
-        passed: Boolean,
+        state: CheckState,
         note: String? = null,
     ): CompatibilityCheck = CompatibilityCheck(
         id = id,
@@ -136,13 +269,14 @@ class CompatibilityEngine(
         title = title,
         expected = expected,
         actual = actual.ifBlank { "Not available (empty)" },
-        state = if (passed) CheckState.PASS else CheckState.FAIL,
+        state = state,
         note = note,
     )
 
     private companion object {
-        const val FIRMWARE = "Firmware identity"
-        const val KERNEL_AND_REGION = "Kernel and region"
+        const val IDENTITY = "Device identity"
+        const val KERNEL = "Kernel and security"
+        const val REGIONAL = "Regional variant"
         val CscPattern = Regex("[A-Z0-9]{3}")
     }
 }
