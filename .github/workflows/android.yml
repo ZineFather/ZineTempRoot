@@ -39,7 +39,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: ""
+          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -62,22 +62,18 @@ jobs:
       - name: Regenerate screenshot baselines (manual run only)
         if: github.event_name == 'workflow_dispatch' && inputs.record_snapshots == true
         run: |
-          set +e
-          ./gradlew --no-daemon recordPaparazziDebug > /tmp/gradle.log 2>&1
-          rc=$?
-          echo "===GRADLE_EXIT_CODE=$rc==="
-          tail -80 /tmp/gradle.log
-          mkdir -p ci
-          cp /tmp/gradle.log ci/gradle-record.log
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ci/gradle-record.log
-          git commit -m "ci: capture gradle record log (exit $rc)" || true
-          git push origin HEAD:main || true
-          if [ $rc -ne 0 ]; then exit $rc; fi
+          set -euo pipefail
+          ./gradlew --no-daemon recordPaparazziDebug
           for f in app/src/test/snapshots/images/*.png; do
             cp "$f" "docs/screenshots/${f##*_}"
           done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/test/snapshots/images docs/screenshots
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: regenerate screenshot baselines"
+            git push origin HEAD:main
+          fi
 
       - name: Verify rendered screenshots
         run: ./gradlew --no-daemon verifyPaparazziDebug
@@ -100,7 +96,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0-debug' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.2.0-debug' }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
