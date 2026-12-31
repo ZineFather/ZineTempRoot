@@ -1,0 +1,105 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.7/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:diagnostics:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:compatibility:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:session:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:session:processResources NO-SOURCE
+> Task :core:diagnostics:processResources NO-SOURCE
+> Task :core:designsystem:preBuild UP-TO-DATE
+> Task :core:designsystem:preDebugBuild UP-TO-DATE
+> Task :core:compatibility:processResources NO-SOURCE
+> Task :core:device:preBuild UP-TO-DATE
+> Task :core:device:preDebugBuild UP-TO-DATE
+> Task :core:designsystem:writeDebugAarMetadata
+> Task :core:device:writeDebugAarMetadata
+> Task :core:device:generateDebugResValues UP-TO-DATE
+> Task :core:device:generateDebugResources UP-TO-DATE
+> Task :core:designsystem:generateDebugResValues FROM-CACHE
+> Task :core:device:packageDebugResources UP-TO-DATE
+> Task :core:model:compileKotlin UP-TO-DATE
+> Task :core:model:compileJava NO-SOURCE
+> Task :core:model:processResources NO-SOURCE
+> Task :core:model:classes UP-TO-DATE
+> Task :core:model:jar UP-TO-DATE
+> Task :core:device:extractDeepLinksDebug
+> Task :core:designsystem:generateDebugResources
+> Task :core:compatibility:compileKotlin UP-TO-DATE
+> Task :core:compatibility:compileJava NO-SOURCE
+> Task :core:compatibility:classes UP-TO-DATE
+> Task :core:compatibility:jar UP-TO-DATE
+> Task :core:session:compileKotlin UP-TO-DATE
+> Task :core:session:compileJava NO-SOURCE
+> Task :core:session:classes UP-TO-DATE
+> Task :core:session:jar UP-TO-DATE
+> Task :core:diagnostics:compileKotlin UP-TO-DATE
+> Task :core:diagnostics:compileJava NO-SOURCE
+> Task :core:diagnostics:classes UP-TO-DATE
+> Task :core:diagnostics:jar UP-TO-DATE
+> Task :core:device:processDebugManifest
+> Task :core:designsystem:packageDebugResources
+> Task :core:designsystem:extractDeepLinksDebug FROM-CACHE
+> Task :core:designsystem:processDebugManifest
+> Task :core:device:compileDebugLibraryResources
+> Task :core:designsystem:compileDebugLibraryResources
+> Task :core:designsystem:parseDebugLocalResources
+> Task :core:designsystem:generateDebugRFile
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :core:designsystem:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:device:parseDebugLocalResources UP-TO-DATE
+> Task :core:device:generateDebugRFile UP-TO-DATE
+> Task :core:device:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateDebugBuildConfig
+> Task :core:device:compileDebugKotlin UP-TO-DATE
+> Task :core:device:javaPreCompileDebug UP-TO-DATE
+> Task :core:device:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:device:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :core:device:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :core:device:mergeDebugShaders
+> Task :core:device:compileDebugShaders NO-SOURCE
+> Task :core:device:generateDebugAssets UP-TO-DATE
+> Task :core:device:packageDebugAssets
+> Task :core:device:processDebugJavaRes UP-TO-DATE
+> Task :app:checkDebugAarMetadata FAILED
+> Task :core:designsystem:compileDebugKotlin FAILED
+
+FAILURE: Build completed with 2 failures.
+
+1: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':app:checkDebugAarMetadata'.
+> Could not resolve all files for configuration ':app:debugRuntimeClasspath'.
+   > Could not find androidx.compose:foundation:.
+     Required by:
+         project :app
+         project :app > project :core:designsystem
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+==============================================================================
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':core:designsystem:compileDebugKotlin'.
+> Error while evaluating property 'friendPathsSet$kotlin_gradle_plugin_common' of task ':core:designsystem:compileDebugKotlin'.
+   > Could not resolve all files for configuration ':core:designsystem:debugCompileClasspath'.
+      > Could not find androidx.compose:foundation:.
+        Required by:
+            project :core:designsystem
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+==============================================================================
+
+BUILD FAILED in 22s
+36 actionable tasks: 16 executed, 2 from cache, 18 up-to-date
