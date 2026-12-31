@@ -11,6 +11,7 @@ import com.zinefather.temproot.core.model.GhostLockResearch
 import com.zinefather.temproot.core.model.LogCategory
 import com.zinefather.temproot.core.model.LogLevel
 import com.zinefather.temproot.core.session.SessionActionResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AppViewModel(
     private val container: AppContainer,
@@ -78,7 +80,10 @@ class AppViewModel(
         viewModelScope.launch {
             while (true) {
                 delay(SESSION_MONITOR_INTERVAL_MS)
-                runCatching { container.sessionController.monitorSession() }
+                // The monitor reads procfs and the disk. Keep it off the main thread so scrolling stays smooth.
+                withContext(Dispatchers.IO) {
+                    runCatching { container.sessionController.monitorSession() }
+                }
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.zinefather.temproot.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,9 +26,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -124,38 +126,47 @@ fun ZineCard(
     }
 }
 
-/** Subtle grid and radial glow used behind summary cards. */
+/**
+ * Subtle grid and radial glow used behind summary cards. The grid path and the
+ * gradient shader are built once per size and color, not on every scroll frame.
+ */
 @Composable
 fun GridGlowBackdrop(
     modifier: Modifier = Modifier,
     glowColor: Color = ZineColors.Primary,
 ) {
-    Canvas(modifier = modifier) {
-        val step = 22.dp.toPx()
-        val stroke = 1.dp.toPx()
-        val lineColor = glowColor.copy(alpha = 0.045f)
-        var x = 0f
-        while (x <= size.width) {
-            drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = stroke)
-            x += step
-        }
-        var y = 0f
-        while (y <= size.height) {
-            drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = stroke)
-            y += step
-        }
-        val center = Offset(size.width * 0.92f, 0f)
-        val radius = size.width * 0.85f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(glowColor.copy(alpha = 0.20f), Color.Transparent),
+    val lineColor = glowColor.copy(alpha = 0.045f)
+    val glow = glowColor.copy(alpha = 0.20f)
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val step = 22.dp.toPx()
+            val stroke = 1.dp.toPx()
+            val grid = Path()
+            var x = 0f
+            while (x <= size.width) {
+                grid.moveTo(x, 0f)
+                grid.lineTo(x, size.height)
+                x += step
+            }
+            var y = 0f
+            while (y <= size.height) {
+                grid.moveTo(0f, y)
+                grid.lineTo(size.width, y)
+                y += step
+            }
+            val center = Offset(size.width * 0.92f, 0f)
+            val radius = size.width * 0.85f
+            val brush = Brush.radialGradient(
+                colors = listOf(glow, Color.Transparent),
                 center = center,
                 radius = radius,
-            ),
-            radius = radius,
-            center = center,
-        )
-    }
+            )
+            onDrawBehind {
+                drawPath(grid, lineColor, style = Stroke(width = stroke))
+                drawCircle(brush = brush, radius = radius, center = center)
+            }
+        },
+    )
 }
 
 @Composable
