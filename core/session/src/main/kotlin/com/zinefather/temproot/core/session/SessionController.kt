@@ -210,6 +210,63 @@ class SessionController(
         verification
     }
 
+    /**
+     * Periodic check while the app is running. It expires an open session when
+     * the kernel boot ID changes or becomes unreadable, and marks an active
+     * session failed when independent verification is lost. It never creates a
+     * session and never calls the backend.
+     */
+    suspend fun monitorSession() {
+        mutex.withLock {
+            val snapshot = _state.value
+            if (!snapshot.initialized || snapshot.busy) return@withLock
+            val session = snapshot.session ?: return@withLock
+            if (!session.isOpen) return@withLock
+
+            val currentBoot = runCatching { bootIds.currentBootId() }.getOrNull()
+            if (currentBoot == null || currentBoot != session.bootId) {
+                log.append(
+                    LogLevel.WARN,
+                    LogCategory.SESSION,
+                    "Open root session expired: the kernel boot ID changed or is unavailable.",
+                )
+                val expired = session.copy(
+                    state = SessionState.EXPIRED,
+                    endedAtEpochMs = clock.now(),
+                    endReason = SessionEndReason.REBOOT_DETECTED,
+                    detail = "The kernel boot ID changed or is unavailable. Root from the previous boot is not valid. Nothing was done to restore it.",
+                )
+                saveState(expired, snapshot.diagnosticOnly, currentBoot ?: session.bootId)
+                _state.value = snapshot.copy(
+                    session = expired,
+                    bootId = currentBoot,
+                    bootIdTracked = currentBoot != null,
+                )
+                return@withLock
+            }
+
+            if (session.state != SessionState.ACTIVE_VERIFIED) return@withLock
+
+            val verification = safeVerify()
+            if (verification.verified) return@withLock
+
+            log.append(
+                LogLevel.ERROR,
+                LogCategory.VERIFICATION,
+                "The active session lost independent verification during monitoring and was marked failed.",
+            )
+            val failed = session.copy(
+                state = SessionState.FAILED,
+                endedAtEpochMs = clock.now(),
+                endReason = SessionEndReason.VERIFICATION_FAILED,
+                verification = verification,
+                detail = "Root is no longer verified in the app process. The session is not active.",
+            )
+            saveState(failed, snapshot.diagnosticOnly, currentBoot)
+            _state.value = snapshot.copy(session = failed, lastVerification = verification)
+        }
+    }
+
     suspend fun requestSession(confirmed: Boolean): SessionActionResult {
         if (!confirmed) {
             log.append(
