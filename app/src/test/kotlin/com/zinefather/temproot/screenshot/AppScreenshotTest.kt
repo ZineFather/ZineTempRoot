@@ -35,11 +35,16 @@ class AppScreenshotTest {
         theme = "android:Theme.Material.NoActionBar",
     )
 
-    private fun snapshot(name: String, tab: AppTab, listIndex: Int = 0) {
+    private fun snapshot(
+        name: String,
+        tab: AppTab,
+        listIndex: Int = 0,
+        state: AppUiState = ScreenshotFixture.state,
+    ) {
         paparazzi.snapshot(name = name) {
             ZineTempRootTheme {
                 ZineTempRootApp(
-                    state = ScreenshotFixture.state,
+                    state = state,
                     startTab = tab,
                     initialListIndex = listIndex,
                 )
@@ -54,7 +59,21 @@ class AppScreenshotTest {
     fun compatibility() = snapshot("02-compatibility", AppTab.COMPATIBILITY)
 
     @Test
-    fun compatibilityResearch() = snapshot("03-compatibility-research", AppTab.COMPATIBILITY, listIndex = 5)
+    fun compatibilityResearch() = snapshot("03-compatibility-research", AppTab.COMPATIBILITY, listIndex = 6)
+
+    @Test
+    fun compatibilityRegionalVariant() = snapshot(
+        name = "08-compatibility-xx",
+        tab = AppTab.COMPATIBILITY,
+        state = ScreenshotFixture.xxState,
+    )
+
+    @Test
+    fun dashboardRegionalVariant() = snapshot(
+        name = "09-dashboard-xx",
+        tab = AppTab.DASHBOARD,
+        state = ScreenshotFixture.xxState,
+    )
 
     @Test
     fun session() = snapshot("04-session", AppTab.SESSION)
@@ -146,7 +165,8 @@ private object ScreenshotFixture {
             timestampEpochMs = now - 5_500L,
             level = LogLevel.INFO,
             category = LogCategory.COMPATIBILITY,
-            message = "Firmware check: 12 of 12 checks passed. Verdict: EXACT_MATCH.",
+            message = "Firmware check: 12 of 12 checks passed. Device identity: MATCHED. Regional variant: SAME. " +
+                "Research target: MATCHED. Root availability: NOT_ESTABLISHED.",
         ),
         LogEntry(
             id = "log-4",
@@ -157,15 +177,30 @@ private object ScreenshotFixture {
         ),
     )
 
+    private val engine = CompatibilityEngine()
+
     val state: AppUiState = AppUiState(
         loading = false,
         device = device,
-        report = CompatibilityEngine().evaluate(device),
+        report = engine.evaluate(device),
         scanError = null,
         scanning = false,
         research = GhostLockResearch.A52S,
         session = session,
         logs = logs,
         appVersion = "0.1.0",
+    )
+
+    /** Same SM-A528B firmware and kernel with the multi-region product and Egyptian CSC. */
+    private val xxDevice = device.copy(
+        product = "a52sxqxx",
+        fingerprint = "samsung/a52sxqxx/a52sxq:14/UP1A.231005.007/A528BXXSBGYI3:user/release-keys",
+        cscSalesCode = "EGY",
+        cscCountryCode = "EG",
+    )
+
+    val xxState: AppUiState = state.copy(
+        device = xxDevice,
+        report = engine.evaluate(xxDevice),
     )
 }

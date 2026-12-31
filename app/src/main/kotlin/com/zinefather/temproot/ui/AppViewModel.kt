@@ -12,6 +12,7 @@ import com.zinefather.temproot.core.model.LogCategory
 import com.zinefather.temproot.core.model.LogLevel
 import com.zinefather.temproot.core.session.SessionActionResult
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -74,6 +75,12 @@ class AppViewModel(
             )
             refreshDevice()
         }
+        viewModelScope.launch {
+            while (true) {
+                delay(SESSION_MONITOR_INTERVAL_MS)
+                runCatching { container.sessionController.monitorSession() }
+            }
+        }
     }
 
     fun refreshDevice() {
@@ -89,7 +96,9 @@ class AppViewModel(
                 container.sessionLog.append(
                     LogLevel.INFO,
                     LogCategory.COMPATIBILITY,
-                    "Firmware check: ${compatibility.passedCount} of ${compatibility.totalCount} checks passed. Verdict: ${compatibility.verdict}.",
+                    "Firmware check: ${compatibility.passedCount} of ${compatibility.totalCount} checks passed. " +
+                        "Device identity: ${compatibility.identityVerdict}. Regional variant: ${compatibility.regionalVariant}. " +
+                        "Research target: ${compatibility.targetVerdict}. Root availability: ${compatibility.rootState}.",
                 )
             } catch (_: Throwable) {
                 device.value = null
@@ -197,6 +206,9 @@ class AppViewModel(
     }
 
     companion object {
+        /** How often an open session is re-checked while the app is running. */
+        const val SESSION_MONITOR_INTERVAL_MS = 5_000L
+
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer { AppViewModel(container) }
         }

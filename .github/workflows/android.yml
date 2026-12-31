@@ -7,9 +7,19 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag for the debug APK"
+        required: false
+        default: "v0.1.0-debug"
+      record_snapshots:
+        description: "Regenerate screenshot baselines, commit them and verify"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-${{ github.ref }}
@@ -17,9 +27,9 @@ concurrency:
 
 jobs:
   build:
-    name: Test, verify screenshots, build APK
+    name: Test, verify screenshots, build APK, publish release
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -42,16 +52,55 @@ jobs:
       - name: Run core tests
         run: ./gradlew --no-daemon :core:device:test :core:compatibility:test :core:session:test :core:diagnostics:test
 
+      - name: Regenerate screenshot baselines (manual run only)
+        if: github.event_name == 'workflow_dispatch' && inputs.record_snapshots == true
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon recordPaparazziDebug
+          for f in app/src/test/snapshots/images/*.png; do
+            cp "$f" "docs/screenshots/${f##*_}"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/test/snapshots/images docs/screenshots
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: regenerate screenshot baselines"
+            git push origin HEAD:main
+          fi
+
       - name: Verify rendered screenshots
         run: ./gradlew --no-daemon verifyPaparazziDebug
 
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: zinetemproot-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish debug APK to GitHub Releases
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0-debug' }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ZineTempRoot-0.1.0-debug.apk
+          (cd dist && sha256sum ZineTempRoot-0.1.0-debug.apk > ZineTempRoot-0.1.0-debug.apk.sha256)
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/ZineTempRoot-0.1.0-debug.apk dist/ZineTempRoot-0.1.0-debug.apk.sha256 --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/ZineTempRoot-0.1.0-debug.apk dist/ZineTempRoot-0.1.0-debug.apk.sha256 \
+              --target "$COMMIT_SHA" \
+              --title "ZineTempRoot 0.1.0 debug build" \
+              --prerelease \
+              --notes "Debug build from ${COMMIT_SHA}. Built by GitHub Actions: ${RUN_URL}. Diagnostic-only: no exploit or root backend is bundled. Root is not established."
+          fi

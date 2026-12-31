@@ -343,6 +343,80 @@ class SessionControllerTest {
     }
 
     @Test
+    fun monitoringKeepsVerifiedSessionActiveWhenRootPersists() = runBlocking {
+        val fixture = Fixture(attached = true, verification = rootProof(verified = true)).start()
+        fixture.controller.setDiagnosticOnly(enabled = false, confirmed = true)
+        fixture.controller.requestSession(confirmed = true)
+        val callsAfterRequest = fixture.verifier.calls
+
+        fixture.controller.monitorSession()
+
+        val session = fixture.controller.state.value.session!!
+        assertEquals(SessionState.ACTIVE_VERIFIED, session.state)
+        assertTrue(session.isOpen)
+        assertEquals(callsAfterRequest + 1, fixture.verifier.calls)
+    }
+
+    @Test
+    fun monitoringExpiresOpenSessionWhenBootIdChanges() = runBlocking {
+        val fixture = Fixture(attached = true, verification = rootProof(verified = true)).start()
+        fixture.controller.setDiagnosticOnly(enabled = false, confirmed = true)
+        fixture.controller.requestSession(confirmed = true)
+        fixture.bootIds.value = "boot-2"
+
+        fixture.controller.monitorSession()
+
+        val session = fixture.controller.state.value.session!!
+        assertEquals(SessionState.EXPIRED, session.state)
+        assertEquals(SessionEndReason.REBOOT_DETECTED, session.endReason)
+        assertFalse(session.isOpen)
+        assertEquals("boot-2", fixture.bootId.value)
+        assertTrue(fixture.log.entries.value.any { it.message.contains("expired") && it.message.contains("boot ID") })
+    }
+
+    @Test
+    fun monitoringExpiresOpenSessionWhenBootIdBecomesUnavailable() = runBlocking {
+        val fixture = Fixture(attached = true, verification = rootProof(verified = true)).start()
+        fixture.controller.setDiagnosticOnly(enabled = false, confirmed = true)
+        fixture.controller.requestSession(confirmed = true)
+        fixture.bootIds.value = null
+
+        fixture.controller.monitorSession()
+
+        val session = fixture.controller.state.value.session!!
+        assertEquals(SessionState.EXPIRED, session.state)
+        assertFalse(fixture.controller.state.value.bootIdTracked)
+    }
+
+    @Test
+    fun monitoringMarksActiveSessionFailedWhenVerificationIsLost() = runBlocking {
+        val fixture = Fixture(attached = true, verification = rootProof(verified = true)).start()
+        fixture.controller.setDiagnosticOnly(enabled = false, confirmed = true)
+        fixture.controller.requestSession(confirmed = true)
+        fixture.verifier.result = rootProof(verified = false)
+
+        fixture.controller.monitorSession()
+
+        val session = fixture.controller.state.value.session!!
+        assertEquals(SessionState.FAILED, session.state)
+        assertEquals(SessionEndReason.VERIFICATION_FAILED, session.endReason)
+        assertFalse(session.isOpen)
+        assertFalse(fixture.controller.state.value.lastVerification!!.verified)
+        assertEquals(SessionState.FAILED, fixture.store.saved?.session?.state)
+    }
+
+    @Test
+    fun monitoringDoesNothingWithoutAnOpenSession() = runBlocking {
+        val fixture = Fixture(attached = true, verification = rootProof(verified = true)).start()
+        val callsBefore = fixture.verifier.calls
+
+        fixture.controller.monitorSession()
+
+        assertNull(fixture.controller.state.value.session)
+        assertEquals(callsBefore, fixture.verifier.calls)
+    }
+
+    @Test
     fun sessionStateCannotChangeDiagnosticModeWhileOpen() = runBlocking {
         val fixture = Fixture(attached = true, verification = rootProof(verified = true)).start()
         fixture.controller.setDiagnosticOnly(enabled = false, confirmed = true)
